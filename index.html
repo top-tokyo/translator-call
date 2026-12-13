@@ -155,8 +155,8 @@
 <div class="wrap">
 
   <h1>ターン制 Web翻訳通話 <span style="font-size:.95rem">/ Turn-based Voice Translator</span></h1>
-  <p class="sub">押し続けて話す（長押しトーク） → 翻訳（端末内を優先し、使えない場合はWeb翻訳） → 相手の端末で読み上げ。専用サーバーを持たないP2P接続の公開版です（接続の取り次ぎだけ公開MQTTリレーを使います）。<br>
-  Hold to talk → translation (on-device first, web translation as fallback) → spoken aloud on your partner's device. P2P edition with no app server (a public MQTT relay is used only to introduce the two devices).</p>
+  <p class="sub">押し続けて話す（長押しトーク） → 翻訳（端末内を優先し、使えない場合はWeb翻訳） → 相手の端末で読み上げ。対応言語：日本語・英語・中国語・韓国語・ベトナム語・タイ語。専用サーバーを持たないP2P接続の公開版です（接続の取り次ぎだけ公開MQTTリレーを使います）。<br>
+  Hold to talk → translation (on-device first, web translation as fallback) → spoken aloud on your partner's device. Languages: Japanese, English, Chinese, Korean, Vietnamese, Thai. P2P edition with no app server (a public MQTT relay is used only to introduce the two devices).</p>
 
   <div class="chips" aria-label="対応状況 / Capability status">
     <span class="chip"><span class="dot wait" id="dotSR"></span><span id="chipSR">音声認識 / Speech: …</span></span>
@@ -180,16 +180,33 @@
   <section id="setupView">
     <div class="card">
       <h2>1. あなたの言語 / Your language</h2>
-      <div class="role-grid">
-        <button type="button" class="role" id="roleJa" aria-pressed="true">
+      <div class="role-grid" id="roleGrid">
+        <button type="button" class="role" data-lang="ja" aria-pressed="true">
           <span class="big">🇯🇵 日本語で話す</span>
-          <span class="small">あなたは日本語 → 相手には英語で届きます</span>
+          <span class="small">相手の言語に翻訳して届きます</span>
         </button>
-        <button type="button" class="role" id="roleEn" aria-pressed="false">
+        <button type="button" class="role" data-lang="en" aria-pressed="false">
           <span class="big">🇬🇧 I speak English</span>
-          <span class="small">You speak English → your partner hears Japanese</span>
+          <span class="small">Translated into your partner's language</span>
+        </button>
+        <button type="button" class="role" data-lang="zh" aria-pressed="false">
+          <span class="big">🇨🇳 我说中文</span>
+          <span class="small">将翻译成对方的语言</span>
+        </button>
+        <button type="button" class="role" data-lang="ko" aria-pressed="false">
+          <span class="big">🇰🇷 한국어로 말하기</span>
+          <span class="small">상대방의 언어로 번역되어 전달됩니다</span>
+        </button>
+        <button type="button" class="role" data-lang="vi" aria-pressed="false">
+          <span class="big">🇻🇳 Tôi nói tiếng Việt</span>
+          <span class="small">Được dịch sang ngôn ngữ của đối phương</span>
+        </button>
+        <button type="button" class="role" data-lang="th" aria-pressed="false">
+          <span class="big">🇹🇭 ฉันพูดภาษาไทย</span>
+          <span class="small">แปลเป็นภาษาของคู่สนทนา</span>
         </button>
       </div>
+      <p class="hint">2人がそれぞれ自分の言語を選ぶと、互いの言語に自動で翻訳されます。Each person picks their own language; messages are translated both ways automatically.</p>
 
       <h2 style="margin-top:22px">2. ルーム / Room</h2>
       <button type="button" class="btn primary block" id="createBtn">ルームを作る（コード発行）/ Create a room</button>
@@ -305,7 +322,7 @@
     </div>
   </section>
 
-  <p class="foot">ターン制Web翻訳通話 公開版 — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳</p>
+  <p class="foot">ターン制Web翻訳通話 公開版（6言語対応） — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳</p>
 </div>
 
 <script>
@@ -314,8 +331,39 @@
   var $ = function(id){ return document.getElementById(id); };
 
   /* ---------- state ---------- */
-  var myLang = "ja";               // 'ja' | 'en'
-  var peerLang = "en";
+  /* Supported languages. Internal codes: ja/en/zh/ko/vi/th.
+     speech = BCP-47 for speech recognition & TTS
+     web    = code for MyMemory / Google web translation
+     device = code for Chrome on-device Translator API */
+  var LANGS = {
+    ja: { name:"日本語", speech:"ja-JP", web:"ja", device:"ja",
+          hold:"押し続けて<br>話す", recording:"録音中…<br>離すと送信",
+          you:"あなた", partner:"相手",
+          test:"テストです。この声で相手の発言を読み上げます。" },
+    en: { name:"English", speech:"en-US", web:"en", device:"en",
+          hold:"Hold<br>to talk", recording:"Recording…<br>Release to send",
+          you:"You", partner:"Partner",
+          test:"This is a test. Your partner's messages will be read in this voice." },
+    zh: { name:"中文", speech:"zh-CN", web:"zh-CN", device:"zh",
+          hold:"按住<br>说话", recording:"录音中…<br>松开发送",
+          you:"你", partner:"对方",
+          test:"这是测试。对方的话会用这个声音朗读。" },
+    ko: { name:"한국어", speech:"ko-KR", web:"ko", device:"ko",
+          hold:"누르고<br>말하기", recording:"녹음 중…<br>놓으면 전송",
+          you:"나", partner:"상대방",
+          test:"테스트입니다. 상대방의 말을 이 목소리로 읽어 드립니다." },
+    vi: { name:"Tiếng Việt", speech:"vi-VN", web:"vi", device:"vi",
+          hold:"Giữ để<br>nói", recording:"Đang ghi…<br>Thả ra để gửi",
+          you:"Bạn", partner:"Đối phương",
+          test:"Đây là bản thử. Lời của đối phương sẽ được đọc bằng giọng này." },
+    th: { name:"ภาษาไทย", speech:"th-TH", web:"th", device:"th",
+          hold:"กดค้าง<br>เพื่อพูด", recording:"กำลังบันทึก…<br>ปล่อยเพื่อส่ง",
+          you:"คุณ", partner:"คู่สนทนา",
+          test:"นี่คือเสียงทดสอบ ข้อความของคู่สนทนาจะถูกอ่านด้วยเสียงนี้" }
+  };
+  function langOf(code){ return LANGS[code] || LANGS.en; }
+  var myLang = "ja";
+  var peerLang = "en";   // learned from the partner's "hello" once connected
   var roomCode = null;
   var conn = null, connected = false;   // conn wraps the WebRTC data channel: conn.send(obj)
   var mqttClient = null, pc = null, dc = null, sigTopic = null;
@@ -373,9 +421,9 @@
     if (translatorCache[key]) return translatorCache[key];
     var p = (async function(){
       if (!("Translator" in window)) throw new Error("no-translator");
-      var avail = await Translator.availability({ sourceLanguage: src, targetLanguage: tgt });
+      var avail = await Translator.availability({ sourceLanguage: langOf(src).device, targetLanguage: langOf(tgt).device });
       if (avail === "unavailable") throw new Error("unavailable");
-      return await Translator.create({ sourceLanguage: src, targetLanguage: tgt });
+      return await Translator.create({ sourceLanguage: langOf(src).device, targetLanguage: langOf(tgt).device });
     })();
     translatorCache[key] = p;
     return p;
@@ -407,7 +455,7 @@
     });
   }
   async function translateViaMyMemory(text, src, tgt){
-    var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text) + "&langpair=" + encodeURIComponent(src + "|" + tgt);
+    var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text) + "&langpair=" + encodeURIComponent(langOf(src).web + "|" + langOf(tgt).web);
     var data = await fetchJsonWithTimeout(url, WEB_TRANSLATE_TIMEOUT);
     if (!data || !data.responseData) throw new Error("mymemory-bad-response");
     var status = data.responseStatus;
@@ -421,7 +469,7 @@
     return String(out).trim() ? String(out) : null;
   }
   async function translateViaGoogle(text, src, tgt){
-    var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + encodeURIComponent(src) + "&tl=" + encodeURIComponent(tgt) + "&dt=t&q=" + encodeURIComponent(text);
+    var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + encodeURIComponent(langOf(src).web) + "&tl=" + encodeURIComponent(langOf(tgt).web) + "&dt=t&q=" + encodeURIComponent(text);
     var data = await fetchJsonWithTimeout(url, WEB_TRANSLATE_TIMEOUT);
     if (!data || !Array.isArray(data) || !Array.isArray(data[0])) throw new Error("google-bad-response");
     var out = "";
@@ -455,20 +503,21 @@
   async function checkTranslator(){
     setTranslationRoute("checking");
     // 1) On-device (Chrome Translator API)
+    var probeTgt = (myLang === "ja") ? "en" : "ja";
     if ("Translator" in window){
       try{
-        await withTimeout(getTranslator("ja","en"), 10000);
+        await withTimeout(getTranslator(myLang, probeTgt), 10000);
         setTranslationRoute("device");
         return;
       }catch(e){
-        translatorCache["ja>en"] = null;
+        translatorCache[myLang + ">" + probeTgt] = null;
         // fall through to web check
       }
     }
     // 2) Web translation — judged by an actual translation request result
     setChip("dotTR","chipTR","wait","翻訳 / Translation: Web翻訳を確認中…");
     try{
-      var test = await translateViaWeb("こんにちは", "ja", "en");
+      var test = await translateViaWeb("こんにちは", "ja", probeTgt === "ja" ? "en" : probeTgt);
       if (test && test.trim()){
         setTranslationRoute("web");
         return;
@@ -497,12 +546,8 @@
   }
 
   /* ---------- role ---------- */
-  function idleTalkLabel(){
-    return (myLang === "ja") ? "押し続けて<br>話す" : "Hold<br>to talk";
-  }
-  function recordingTalkLabel(){
-    return (myLang === "ja") ? "録音中…<br>離すと送信" : "Recording…<br>Release to send";
-  }
+  function idleTalkLabel(){ return langOf(myLang).hold; }
+  function recordingTalkLabel(){ return langOf(myLang).recording; }
   function holdInstruction(){
     return "ボタンを押し続けている間だけ録音します。離すと送信されます / Hold the button to talk. Release to send.";
   }
@@ -517,17 +562,26 @@
     }
   }
   function setRole(lang){
-    myLang = lang; peerLang = (lang === "ja") ? "en" : "ja";
-    $("roleJa").setAttribute("aria-pressed", lang === "ja" ? "true" : "false");
-    $("roleEn").setAttribute("aria-pressed", lang === "en" ? "true" : "false");
+    if (!LANGS[lang]) lang = "ja";
+    myLang = lang;
+    // Until the partner's hello tells us their language, guess Japanese
+    // (the host's usual language) unless we are the Japanese side.
+    if (!connected) peerLang = (lang === "ja") ? "en" : "ja";
+    var btns = document.querySelectorAll("#roleGrid .role");
+    btns.forEach(function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
+    });
     updateTalkButton();
     if (!holding) $("talkStatus").textContent = holdInstruction();
     populateVoices();
     if (typeof updateWakeLockUI === "function") updateWakeLockUI();
     if (inRoom) saveSession();
+    if (connected && conn) conn.send({ type:"hello", lang: myLang });
+    checkTranslator();
   }
-  $("roleJa").addEventListener("click", function(){ setRole("ja"); });
-  $("roleEn").addEventListener("click", function(){ setRole("en"); });
+  document.querySelectorAll("#roleGrid .role").forEach(function(b){
+    b.addEventListener("click", function(){ setRole(b.getAttribute("data-lang")); });
+  });
 
   /* ---------- P2P: WebRTC data channel, signaled over a public MQTT relay ----------
      Same approach as Trystero's MQTT strategy: the relay only introduces the two
@@ -573,7 +627,7 @@
       var code = sessionStorage.getItem(SS_KEYS.room);
       var role = sessionStorage.getItem(SS_KEYS.role);
       var host = sessionStorage.getItem(SS_KEYS.host);
-      if (code && /^\d{6}$/.test(code)) return { code: code, role: (role === "en" ? "en" : "ja"), host: host === "1" };
+      if (code && /^\d{6}$/.test(code)) return { code: code, role: (LANGS[role] ? role : "ja"), host: host === "1" };
     }catch(e){}
     return null;
   }
@@ -918,18 +972,26 @@
   /* ---------- receiving ---------- */
   async function handleData(data){
     if (!data || typeof data !== "object") return;
-    if (data.type === "hello"){ setPresence("connected"); return; }
+    if (data.type === "hello"){
+      if (LANGS[data.lang]) peerLang = data.lang;
+      setPresence("connected");
+      return;
+    }
     if (data.type !== "utterance") return;
     var orig = data.orig || "";
+    var srcLang = LANGS[data.src] ? data.src : peerLang;
+    peerLang = srcLang;
     var trans = data.trans || null;
-    if (!trans){
-      // Fallback (1): translate on this device
-      trans = await translateText(orig, peerLang, myLang);
+    if (trans && data.tgt && data.tgt !== myLang) trans = null; // sender guessed our language wrong
+    if (!trans && srcLang !== myLang){
+      // Fallback: translate on this device
+      trans = await translateText(orig, srcLang, myLang);
     }
+    if (srcLang === myLang) trans = null;
     displayStage(orig, trans, false);
     addLog(orig, trans, false);
     if ($("autoRead").checked){
-      speak(trans || orig, trans ? myLang : peerLang);
+      speak(trans || orig, trans ? myLang : srcLang);
     }
   }
   /* Split an utterance into this device's language (shown large) and the
@@ -944,9 +1006,7 @@
     $("stagePlaceholder").classList.add("hidden");
     var main = $("stageMain"), sub = $("stageOrig");
     main.classList.remove("hidden"); sub.classList.remove("hidden");
-    $("stageWho").textContent = mine
-      ? (myLang === "ja" ? "あなた" : "You")
-      : (myLang === "ja" ? "相手 / Partner" : "Partner");
+    $("stageWho").textContent = mine ? langOf(myLang).you : langOf(myLang).partner;
     if (trans){
       var parts = splitByMyLang(orig, trans, mine);
       main.textContent = parts.myText;
@@ -961,7 +1021,7 @@
     var li = document.createElement("li");
     if (mine) li.className = "mine";
     var time = new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
-    var who = mine ? (myLang === "ja" ? "あなた" : "You") : (myLang === "ja" ? "相手" : "Partner");
+    var who = mine ? langOf(myLang).you : langOf(myLang).partner;
     // Large line = this device's language, small line = the other language.
     var bigText, smallText;
     if (trans){
@@ -998,7 +1058,7 @@
     }
     $("talkStatus").textContent = (myLang === "ja") ? "翻訳しています…" : "Translating…";
     var trans = await translateText(text, myLang, peerLang); // null on failure -> receiver translates
-    var msg = { type:"utterance", id: Date.now() + "-" + (++msgSeq), orig: text, trans: trans, ts: Date.now() };
+    var msg = { type:"utterance", id: Date.now() + "-" + (++msgSeq), orig: text, trans: trans, src: myLang, tgt: peerLang, ts: Date.now() };
     if (connected && conn){ try{ conn.send(msg); }catch(e){} }
     displayStage(text, trans, true);
     addLog(text, trans, true);
@@ -1041,7 +1101,7 @@
     if (!SR || recognizing) return;
     var rec = new SR();
     recognition = rec;
-    rec.lang = (myLang === "ja") ? "ja-JP" : "en-US";
+    rec.lang = langOf(myLang).speech;
     rec.interimResults = true;
     rec.continuous = true;
     rec.onresult = function(ev){
@@ -1201,8 +1261,7 @@
     var sel = $("voiceSelect");
     var prev = sel.value;
     sel.innerHTML = "";
-    var readLang = myLang; // we read translations into our own language
-    var prefix = (readLang === "ja") ? "ja" : "en";
+    var prefix = myLang; // we read translations into our own language
     var matched = voices.filter(function(v){ return v.lang && v.lang.toLowerCase().indexOf(prefix) === 0; });
     var list = matched.length ? matched : voices;
     if (!list.length){
@@ -1259,7 +1318,7 @@
     try{
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = (lang === "ja") ? "ja-JP" : "en-US";
+      u.lang = langOf(lang).speech;
       var v = currentVoice();
       if (v && v.lang && v.lang.toLowerCase().indexOf(lang) === 0) u.voice = v;
       u.rate = parseFloat($("rateRange").value);
@@ -1268,9 +1327,7 @@
     }catch(e){}
   }
   $("testVoiceBtn").addEventListener("click", function(){
-    speak(myLang === "ja"
-      ? "テストです。この声で相手の発言を読み上げます。"
-      : "This is a test. Your partner's messages will be read in this voice.", myLang);
+    speak(langOf(myLang).test, myLang);
   });
 
   /* ---------- download this page ---------- */
@@ -1286,8 +1343,7 @@
 
   /* ---------- init ---------- */
   checkSR();
-  checkTranslator();
-  setRole("ja");
+  setRole("ja"); // also probes translation availability for the selected language
   syncPitchUI();
   syncRateUI();
   updateWakeLockUI();
