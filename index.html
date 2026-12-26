@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<script>window.APP_VERSION="2026-12-26-6lang-v4-relay";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
+<script>window.APP_VERSION="2026-12-26-6lang-v6-wakelock-always-on";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
 <link rel="icon" href="data:," />
 <title>ターン制Web翻訳通話 公開版</title>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -152,6 +152,12 @@
   details.card ol{margin:8px 0 4px;padding-left:1.3em;font-size:.92rem}
   details.card li{margin:5px 0}
   code{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.88em;overflow-wrap:anywhere}
+  .lang-bar{display:flex;gap:10px;align-items:stretch;margin-top:14px}
+  .lang-box{flex:1;border:2px solid var(--accent);border-radius:14px;padding:10px 12px;text-align:center;background:var(--accent-soft)}
+  .lang-box.peer{border-color:var(--line);background:var(--surface2)}
+  .lang-box .lang-cap{font-size:.8rem;font-weight:700;color:var(--muted)}
+  .lang-box .lang-name{font-size:1.6rem;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+  .lang-arrow{align-self:center;font-size:1.4rem;font-weight:800;color:var(--muted)}
   .foot{color:var(--muted);font-size:.8rem;text-align:center;margin-top:8px}
 </style>
 </head>
@@ -248,12 +254,16 @@
         </div>
         <div class="presence"><span class="dot wait" id="peerDot"></span><span id="peerLabel">相手を待っています… / Waiting for partner…</span></div>
       </div>
+      <div class="lang-bar" aria-live="polite">
+        <div class="lang-box"><div class="lang-cap">あなたの言語 / Your language</div><div class="lang-name" id="myLangLabel">日本語</div></div>
+        <div class="lang-arrow">⇄</div>
+        <div class="lang-box peer"><div class="lang-cap">相手の言語 / Partner's language</div><div class="lang-name" id="peerLangLabel">未確認 / Unknown</div></div>
+      </div>
       <div class="btn-row">
         <button type="button" class="btn small" id="leaveBtn">退出 / Leave</button>
       </div>
       <div class="wakelock-row">
         <span class="wl-status"><span class="dot wait" id="dotWL2"></span><span id="wakeLockLabel">画面スリープ防止 / Wake Lock: —</span></span>
-        <button type="button" class="btn small" id="wakeLockToggle" aria-pressed="true">スリープ防止をOFFにする</button>
       </div>
       <p class="hint">通話中は画面が自動で消えないようにします（対応ブラウザのみ）。画面が消えたりタブを切り替えて接続が切れても、戻れば自動で再接続を試みます。<br>
       While in a room, the screen is kept awake (supported browsers only). If the connection still drops, it will try to reconnect automatically when you return.</p>
@@ -326,7 +336,7 @@
     </div>
   </section>
 
-  <p class="foot">ターン制Web翻訳通話 公開版（6言語対応） — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br>版 / Version: 2026-12-26-6lang-v4-relay</p>
+  <p class="foot">ターン制Web翻訳通話 公開版（6言語対応） — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br>版 / Version: 2026-12-26-6lang-v6-wakelock-always-on</p>
 </div>
 
 <script>
@@ -366,8 +376,15 @@
           test:"นี่คือเสียงทดสอบ ข้อความของคู่สนทนาจะถูกอ่านด้วยเสียงนี้" }
   };
   function langOf(code){ return LANGS[code] || LANGS.en; }
+  function updateLangDisplay(){
+    var mine = document.getElementById("myLangLabel");
+    var peer = document.getElementById("peerLangLabel");
+    if (mine) mine.textContent = langOf(myLang).name;
+    if (peer) peer.textContent = peerLangKnown ? langOf(peerLang).name : "未確認 / Unknown";
+  }
   var myLang = "ja";
   var peerLang = "en";   // learned from the partner's "hello" once connected
+  var peerLangKnown = false; // true once hello/utterance confirms peer language
   var roomCode = null;
   var conn = null, connected = false;   // conn wraps the WebRTC data channel: conn.send(obj)
   var mqttClient = null, pc = null, dc = null, sigTopic = null;
@@ -379,7 +396,7 @@
   var seenMsgIds = {}, seenMsgOrder = []; // dedupe across P2P + MQTT fallback delivery
   var pendingAcks = {}; // utterance id -> {msg, tries, timer} awaiting receiver ack
   var inRoom = false, intentionalLeave = false;
-  var wakeLock = null, wakeLockEnabled = true, wakeLockSupported = ("wakeLock" in navigator);
+  var wakeLock = null, wakeLockSupported = ("wakeLock" in navigator);
   var reconnectTimer = null, reconnectAttempts = 0, isReconnecting = false, watchdogTimer = null, hadConnected = false;
   var SS_KEYS = { room: "twtc_room", role: "twtc_role", host: "twtc_host" };
 
@@ -578,6 +595,7 @@
       b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
     });
     updateTalkButton();
+    updateLangDisplay();
     if (!holding) $("talkStatus").textContent = holdInstruction();
     populateVoices();
     if (typeof updateWakeLockUI === "function") updateWakeLockUI();
@@ -642,12 +660,10 @@
   /* ---------- Wake Lock ---------- */
   function updateWakeLockUI(){
     var supported = wakeLockSupported;
-    var active = !!wakeLock && wakeLockEnabled;
+    var active = !!wakeLock;
     var cls, text;
     if (!supported){
       cls = "ng"; text = (myLang === "ja") ? "画面スリープ防止 / Wake Lock: 未対応" : "Wake Lock: not supported";
-    } else if (!wakeLockEnabled){
-      cls = "wait"; text = (myLang === "ja") ? "画面スリープ防止 / Wake Lock: OFF" : "Wake Lock: OFF";
     } else if (active){
       cls = "ok"; text = (myLang === "ja") ? "画面スリープ防止 / Wake Lock: ON（画面は消えません）" : "Wake Lock: ON (screen stays awake)";
     } else if (inRoom){
@@ -658,23 +674,9 @@
     setChip("dotWL","chipWL", cls, text);
     var d2 = $("dotWL2"); if (d2) d2.className = "dot " + cls;
     var lab = $("wakeLockLabel"); if (lab) lab.textContent = text;
-    var btn = $("wakeLockToggle");
-    if (btn){
-      if (!supported){
-        btn.disabled = true;
-        btn.textContent = (myLang === "ja") ? "このブラウザは未対応です" : "Not supported in this browser";
-        btn.setAttribute("aria-pressed","false");
-      } else {
-        btn.disabled = false;
-        btn.textContent = wakeLockEnabled
-          ? ((myLang === "ja") ? "スリープ防止をOFFにする" : "Turn wake lock OFF")
-          : ((myLang === "ja") ? "スリープ防止をONにする" : "Turn wake lock ON");
-        btn.setAttribute("aria-pressed", wakeLockEnabled ? "true" : "false");
-      }
-    }
   }
   async function requestWakeLock(){
-    if (!wakeLockSupported || !wakeLockEnabled || !inRoom) { updateWakeLockUI(); return; }
+    if (!wakeLockSupported || !inRoom) { updateWakeLockUI(); return; }
     if (document.visibilityState !== "visible") return;
     if (wakeLock) { updateWakeLockUI(); return; }
     try{
@@ -790,6 +792,7 @@
     $("roomCodeLabel").textContent = code;
     $("setupView").classList.add("hidden");
     $("callView").classList.remove("hidden");
+    updateLangDisplay();
     setPresence(isReconnecting ? "reconnecting" : "waiting");
     saveSession();
     updateWakeLockUI();
@@ -1028,6 +1031,7 @@
     stopRecording(true);
     intentionalLeave = true;
     inRoom = false;
+    peerLangKnown = false; updateLangDisplay();
     clearSession();
     teardownP2P();
     releaseWakeLock();
@@ -1036,13 +1040,6 @@
     $("callView").classList.add("hidden");
     $("setupView").classList.remove("hidden");
     $("joinCode").value = "";
-  });
-  $("wakeLockToggle").addEventListener("click", function(){
-    if (!wakeLockSupported) return;
-    wakeLockEnabled = !wakeLockEnabled;
-    if (wakeLockEnabled) requestWakeLock();
-    else releaseWakeLock();
-    updateWakeLockUI();
   });
 
   /* ---------- receiving ---------- */
@@ -1060,7 +1057,8 @@
       if (seenMsgOrder.length > 500){ delete seenMsgIds[seenMsgOrder.shift()]; }
     }
     if (data.type === "hello"){
-      if (LANGS[data.lang]) peerLang = data.lang;
+      if (LANGS[data.lang]){ peerLang = data.lang; peerLangKnown = true; }
+      updateLangDisplay();
       setPresence("connected");
       if (!data.ack && inRoom) sendData({ type:"hello", lang: myLang, ack: true });
       return;
@@ -1069,7 +1067,7 @@
     setPresence("connected");
     var orig = data.orig || "";
     var srcLang = LANGS[data.src] ? data.src : peerLang;
-    peerLang = srcLang;
+    peerLang = srcLang; peerLangKnown = true; updateLangDisplay();
     var trans = data.trans || null;
     if (trans && data.tgt && data.tgt !== myLang) trans = null; // sender guessed our language wrong
     if (!trans && srcLang !== myLang){
