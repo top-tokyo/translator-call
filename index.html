@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<script>window.APP_VERSION="2026-12-26-18lang-v8";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
+<script>window.APP_VERSION="2026-12-26-18lang-v9";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
 <link rel="icon" href="data:," />
 <title>ターン制Web翻訳通話 公開版</title>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -123,6 +123,8 @@
   .log .t{font-size:1.05rem;font-weight:600;margin:0;overflow-wrap:anywhere}
   .log .o{font-size:.9rem;color:var(--muted);margin:2px 0 0;overflow-wrap:anywhere}
   .log .replay{margin-top:6px}
+  .phrase-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .phrase-grid button{text-align:left;line-height:1.35}
   .empty{color:var(--muted);font-size:.92rem}
   .settings label.flabel{margin-top:16px}
   select{
@@ -317,7 +319,14 @@
     </div>
 
     <div class="card">
+      <h2>不動産定型フレーズ / Real-estate phrases</h2>
+      <p class="hint" style="margin-top:0">押すと相手の言語へ翻訳して送信します。Tap to translate into your partner's language and send.</p>
+      <div class="phrase-grid" id="phraseGrid"></div>
+    </div>
+
+    <div class="card">
       <h2>会話ログ / Conversation log</h2>
+      <p><button type="button" class="btn small" id="logDownloadBtn">ログをテキスト保存 / Download log (.txt)</button></p>
       <p class="empty" id="logEmpty">まだ発言がありません。</p>
       <ul class="log" id="logList"></ul>
     </div>
@@ -359,7 +368,7 @@
     </div>
   </section>
 
-  <p class="foot">ターン制Web翻訳通話 公開版（18言語対応） — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br>版 / Version: 2026-12-26-18lang-v8</p>
+  <p class="foot">ターン制Web翻訳通話 公開版（18言語対応） — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br>版 / Version: 2026-12-26-18lang-v9</p>
 </div>
 
 <script>
@@ -1181,7 +1190,7 @@
     setPresence("connected");
     var orig = data.orig || "";
     var srcLang = LANGS[data.src] ? data.src : peerLang;
-    peerLang = srcLang; peerLangKnown = true; updateLangDisplay();
+    if (!data.phrase){ peerLang = srcLang; peerLangKnown = true; updateLangDisplay(); }
     var trans = data.trans || null;
     if (trans && data.tgt && data.tgt !== myLang) trans = null; // sender guessed our language wrong
     if (!trans && srcLang !== myLang){
@@ -1224,6 +1233,7 @@
   }
 
   /* ---------- log ---------- */
+  var logEntries = [];
   function addLog(orig, trans, mine){
     $("logEmpty").classList.add("hidden");
     var li = document.createElement("li");
@@ -1253,12 +1263,13 @@
       if (trans) speak(trans, mine ? peerLang : myLang);
       else speak(orig, mine ? myLang : peerLang);
     });
+    logEntries.push({ ts: new Date().toISOString(), who: who, big: bigText, small: smallText || "" });
     var list = $("logList");
     list.insertBefore(li, list.firstChild);
   }
 
   /* ---------- sending ---------- */
-  async function sendUtterance(text){
+  async function sendUtterance(text, srcLangOverride){
     text = (text || "").trim();
     if (!text) return;
     if (!p2pOpen() && !relayReady()){
@@ -1267,8 +1278,9 @@
         : "Not connected to your partner yet. (Saved to your log so you can check the layout.)");
     }
     $("talkStatus").textContent = (myLang === "ja") ? "翻訳しています…" : "Translating…";
-    var trans = await translateText(text, myLang, peerLang); // null on failure -> receiver translates
-    var msg = { type:"utterance", id: myPid + "-" + Date.now() + "-" + (++msgSeq), orig: text, trans: trans, src: myLang, tgt: peerLang, ts: Date.now() };
+    var srcLang = (srcLangOverride && LANGS[srcLangOverride]) ? srcLangOverride : myLang;
+    var trans = (srcLang === peerLang) ? null : await translateText(text, srcLang, peerLang); // null on failure -> receiver translates
+    var msg = { type:"utterance", id: myPid + "-" + Date.now() + "-" + (++msgSeq), orig: text, trans: trans, src: srcLang, tgt: peerLang, phrase: !!srcLangOverride, ts: Date.now() };
     var route = sendData(msg);
     trackAck(msg);
     displayStage(text, trans, true);
@@ -1465,6 +1477,43 @@
   }
   $("textSendBtn").addEventListener("click", sendFromText);
   $("textInput").addEventListener("keydown", function(e){ if (e.key === "Enter") sendFromText(); });
+
+  /* ---------- real-estate preset phrases (Japanese -> partner language) ---------- */
+  var PRESET_PHRASES = [
+    "重要事項説明を始めます。",
+    "抵当権が設定されています。",
+    "契約不適合責任について説明します。",
+    "仲介手数料は家賃の1か月分です。",
+    "敷金と礼金について説明します。",
+    "再建築不可の土地です。",
+    "相続登記が未了です。",
+    "固定資産税と都市計画税について説明します。",
+    "管理費と修繕積立金について説明します。",
+    "本人確認書類を見せてください。"
+  ];
+  (function buildPhrases(){
+    var grid = $("phraseGrid");
+    PRESET_PHRASES.forEach(function(phrase){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "btn small"; b.textContent = phrase;
+      b.addEventListener("click", function(){ sendUtterance(phrase, "ja"); });
+      grid.appendChild(b);
+    });
+  })();
+
+  /* ---------- conversation log download ---------- */
+  $("logDownloadBtn").addEventListener("click", function(){
+    var lines = logEntries.map(function(e){
+      return "[" + e.ts + "] " + e.who + ": " + e.big + (e.small ? "\n  " + e.small : "");
+    });
+    var blob = new Blob(["\ufeff" + (lines.length ? lines.join("\n") : "(no messages)") + "\n"], { type: "text/plain;charset=utf-8" });
+    var a = document.createElement("a");
+    var d = new Date(), pad = function(n){ return (n < 10 ? "0" : "") + n; };
+    a.href = URL.createObjectURL(blob);
+    a.download = "translator-log-" + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + ".txt";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000);
+  });
 
   /* ---------- TTS ---------- */
   var voices = [];
