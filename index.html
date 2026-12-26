@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<script>window.APP_VERSION="2026-12-26-mqtt-fallback-v3";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
+<script>window.APP_VERSION="2026-12-26-6lang-v4-relay";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
 <link rel="icon" href="data:," />
 <title>ターン制Web翻訳通話 公開版</title>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -326,7 +326,7 @@
     </div>
   </section>
 
-  <p class="foot">ターン制Web翻訳通話 公開版（6言語対応） — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳</p>
+  <p class="foot">ターン制Web翻訳通話 公開版（6言語対応） — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br>版 / Version: 2026-12-26-6lang-v4-relay</p>
 </div>
 
 <script>
@@ -377,6 +377,7 @@
   var holding = false, recognizing = false, restartTimer = null, suppressSend = false, holdError = null;
   var msgSeq = 0;
   var seenMsgIds = {}, seenMsgOrder = []; // dedupe across P2P + MQTT fallback delivery
+  var pendingAcks = {}; // utterance id -> {msg, tries, timer} awaiting receiver ack
   var inRoom = false, intentionalLeave = false;
   var wakeLock = null, wakeLockEnabled = true, wakeLockSupported = ("wakeLock" in navigator);
   var reconnectTimer = null, reconnectAttempts = 0, isReconnecting = false, watchdogTimer = null, hadConnected = false;
@@ -809,13 +810,41 @@
   /* Send one app message (hello / utterance). P2P data channel first;
      MQTT relay fallback when the channel is not open. Returns the route
      used: "p2p", "relay", or null when neither path is available. */
-  function sendData(obj){
+  function sendData(obj, forceRelay){
     if (!obj.id) obj.id = myPid + "-" + Date.now() + "-" + (++msgSeq);
-    if (p2pOpen()){
+    if (!forceRelay && p2pOpen()){
       try{ dc.send(JSON.stringify(obj)); return "p2p"; }catch(e){ /* fall through to relay */ }
     }
     if (relayReady() && sigSend({ kind:"data", data: obj })) return "relay";
     return null;
+  }
+  /* Delivery confirmation: resend via MQTT relay every 4s (max 12 tries)
+     until the receiver acks the utterance id. */
+  function trackAck(msg){
+    if (!msg || !msg.id) return;
+    var entry = { msg: msg, tries: 0, timer: null };
+    pendingAcks[msg.id] = entry;
+    entry.timer = setInterval(function(){
+      if (!pendingAcks[msg.id]){ clearInterval(entry.timer); return; }
+      entry.tries++;
+      if (entry.tries > 12){
+        clearInterval(entry.timer); delete pendingAcks[msg.id];
+        $("talkStatus").textContent = (myLang === "ja")
+          ? "相手への到達を確認できませんでした。接続表示をご確認ください。"
+          : "Could not confirm delivery. Please check the connection status.";
+        return;
+      }
+      sendData(entry.msg, true);
+    }, 4000);
+  }
+  function onAck(ackId){
+    var entry = pendingAcks[ackId];
+    if (!entry) return;
+    clearInterval(entry.timer); delete pendingAcks[ackId];
+    $("talkStatus").textContent = (myLang === "ja") ? "届きました。" : "Delivered.";
+    setTimeout(function(){
+      if (!holding && !recognizing) $("talkStatus").textContent = holdInstruction();
+    }, 3000);
   }
   function makePC(){
     var p = new RTCPeerConnection({ iceServers: ICE_SERVERS });
@@ -1019,6 +1048,11 @@
   /* ---------- receiving ---------- */
   async function handleData(data){
     if (!data || typeof data !== "object") return;
+    if (data.type === "ack"){ if (data.ackId) onAck(data.ackId); return; }
+    if (data.type === "utterance" && data.id && inRoom){
+      // Ack every copy (incl. duplicates) so the sender stops resending.
+      sendData({ type:"ack", ackId: data.id }, true);
+    }
     if (data.id){
       if (seenMsgIds[data.id]) return; // already processed via the other route
       seenMsgIds[data.id] = true;
@@ -1115,6 +1149,7 @@
     var trans = await translateText(text, myLang, peerLang); // null on failure -> receiver translates
     var msg = { type:"utterance", id: myPid + "-" + Date.now() + "-" + (++msgSeq), orig: text, trans: trans, src: myLang, tgt: peerLang, ts: Date.now() };
     var route = sendData(msg);
+    trackAck(msg);
     displayStage(text, trans, true);
     addLog(text, trans, true);
     $("talkStatus").textContent = (route === "relay")
