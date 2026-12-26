@@ -964,6 +964,7 @@
     setP2P("wait", "P2P接続 / Connection: 未接続");
     $("callView").classList.add("hidden");
     $("setupView").classList.remove("hidden");
+    $("joinCode").value = "";
   });
   $("wakeLockToggle").addEventListener("click", function(){
     if (!wakeLockSupported) return;
