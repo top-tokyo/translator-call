@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<script>window.APP_VERSION="2026-12-26-6lang-v6-wakelock-always-on";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
+<script>window.APP_VERSION="2026-12-26-6lang-v7-langswitch";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
 <link rel="icon" href="data:," />
 <title>ターン制Web翻訳通話 公開版</title>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -158,6 +158,12 @@
   .lang-box .lang-cap{font-size:.8rem;font-weight:700;color:var(--muted)}
   .lang-box .lang-name{font-size:1.6rem;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
   .lang-arrow{align-self:center;font-size:1.4rem;font-weight:800;color:var(--muted)}
+  .lang-switch{margin-top:12px}
+  .lang-switch .lang-switch-cap{font-size:.85rem;font-weight:700;color:var(--muted);margin:0 0 8px}
+  .lang-switch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  @media (max-width:520px){.lang-switch-grid{grid-template-columns:repeat(2,1fr)}}
+  .lang-switch-btn{border:2px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:12px;padding:10px 8px;font:inherit;font-weight:700;cursor:pointer;min-height:48px}
+  .lang-switch-btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
   .foot{color:var(--muted);font-size:.8rem;text-align:center;margin-top:8px}
 </style>
 </head>
@@ -259,6 +265,17 @@
         <div class="lang-arrow">⇄</div>
         <div class="lang-box peer"><div class="lang-cap">相手の言語 / Partner's language</div><div class="lang-name" id="peerLangLabel">未確認 / Unknown</div></div>
       </div>
+      <div class="lang-switch">
+        <p class="lang-switch-cap">あなたの言語を切り替え（退出不要）/ Switch your language (no need to leave)</p>
+        <div class="lang-switch-grid" id="langSwitchGrid">
+          <button type="button" class="lang-switch-btn" data-switch-lang="ja" aria-pressed="true">🇯🇵 日本語</button>
+          <button type="button" class="lang-switch-btn" data-switch-lang="en" aria-pressed="false">🇬🇧 English</button>
+          <button type="button" class="lang-switch-btn" data-switch-lang="zh" aria-pressed="false">🇨🇳 中文</button>
+          <button type="button" class="lang-switch-btn" data-switch-lang="ko" aria-pressed="false">🇰🇷 한국어</button>
+          <button type="button" class="lang-switch-btn" data-switch-lang="vi" aria-pressed="false">🇻🇳 Tiếng Việt</button>
+          <button type="button" class="lang-switch-btn" data-switch-lang="th" aria-pressed="false">🇹🇭 ภาษาไทย</button>
+        </div>
+      </div>
       <div class="btn-row">
         <button type="button" class="btn small" id="leaveBtn">退出 / Leave</button>
       </div>
@@ -336,7 +353,7 @@
     </div>
   </section>
 
-  <p class="foot">ターン制Web翻訳通話 公開版（6言語対応） — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br>版 / Version: 2026-12-26-6lang-v6-wakelock-always-on</p>
+  <p class="foot">ターン制Web翻訳通話 公開版（6言語対応） — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br>版 / Version: 2026-12-26-6lang-v7-langswitch</p>
 </div>
 
 <script>
@@ -381,6 +398,9 @@
     var peer = document.getElementById("peerLangLabel");
     if (mine) mine.textContent = langOf(myLang).name;
     if (peer) peer.textContent = peerLangKnown ? langOf(peerLang).name : "未確認 / Unknown";
+    document.querySelectorAll("#langSwitchGrid .lang-switch-btn").forEach(function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-switch-lang") === myLang ? "true" : "false");
+    });
   }
   var myLang = "ja";
   var peerLang = "en";   // learned from the partner's "hello" once connected
@@ -589,7 +609,7 @@
     myLang = lang;
     // Until the partner's hello tells us their language, guess Japanese
     // (the host's usual language) unless we are the Japanese side.
-    if (!connected) peerLang = (lang === "ja") ? "en" : "ja";
+    if (!connected && !peerLangKnown) peerLang = (lang === "ja") ? "en" : "ja";
     var btns = document.querySelectorAll("#roleGrid .role");
     btns.forEach(function(b){
       b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
@@ -605,6 +625,26 @@
   }
   document.querySelectorAll("#roleGrid .role").forEach(function(b){
     b.addEventListener("click", function(){ setRole(b.getAttribute("data-lang")); });
+  });
+  /* In-call language switch: no need to leave the room. setRole updates the
+     language display, talk button, TTS voice list and translation probe,
+     saves the session, and sends a hello so the partner learns the new
+     language. Speech recognition picks up myLang at the next hold, and
+     send/receive translation always uses the current myLang/peerLang. */
+  document.querySelectorAll("#langSwitchGrid .lang-switch-btn").forEach(function(b){
+    b.addEventListener("click", function(){
+      var lang = b.getAttribute("data-switch-lang");
+      if (!LANGS[lang] || lang === myLang) return;
+      if (holding) stopRecording(true); // cancel any in-progress hold; do not send
+      setRole(lang);
+      if (inRoom) setPresence(peerLangKnown ? "connected" : "waiting");
+      $("talkStatus").textContent = (myLang === "ja")
+        ? "言語を切り替えました：" + langOf(myLang).name
+        : "Language switched: " + langOf(myLang).name;
+      setTimeout(function(){
+        if (!holding && !recognizing) $("talkStatus").textContent = holdInstruction();
+      }, 3000);
+    });
   });
 
   /* ---------- P2P: WebRTC data channel, signaled over a public MQTT relay ----------
