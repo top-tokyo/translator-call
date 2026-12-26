@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<script>window.APP_VERSION="2026-12-26-6lang-v7-langswitch";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
+<script>window.APP_VERSION="2026-12-26-18lang-v8";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
 <link rel="icon" href="data:," />
 <title>ターン制Web翻訳通話 公開版</title>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -45,15 +45,12 @@
   .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:0 0 16px}
   .card h2{font-size:1.05rem;margin:0 0 10px}
   .card h3{font-size:.95rem;margin:18px 0 8px}
-  .role-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  @media (max-width:520px){.role-grid{grid-template-columns:1fr}}
-  .role{
-    border:2px solid var(--line);background:var(--surface2);border-radius:14px;padding:16px;
-    text-align:left;cursor:pointer;color:var(--ink);font:inherit;width:100%;
+  .lang-select{
+    width:100%;min-height:56px;border:2px solid var(--accent);border-radius:14px;
+    padding:12px 14px;font:inherit;font-size:1.1rem;font-weight:700;
+    background:var(--accent-soft);color:var(--ink);cursor:pointer;
   }
-  .role .big{font-size:1.15rem;font-weight:700;display:block}
-  .role .small{font-size:.85rem;color:var(--muted);display:block;margin-top:2px}
-  .role[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+  .lang-select[dir="rtl"]{direction:rtl;text-align:right}
   label.flabel{display:block;font-size:.85rem;font-weight:600;margin:14px 0 6px}
   .code-row{display:flex;gap:10px;flex-wrap:wrap}
   .code-input{
@@ -160,19 +157,21 @@
   .lang-arrow{align-self:center;font-size:1.4rem;font-weight:800;color:var(--muted)}
   .lang-switch{margin-top:12px}
   .lang-switch .lang-switch-cap{font-size:.85rem;font-weight:700;color:var(--muted);margin:0 0 8px}
-  .lang-switch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  @media (max-width:520px){.lang-switch-grid{grid-template-columns:repeat(2,1fr)}}
-  .lang-switch-btn{border:2px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:12px;padding:10px 8px;font:inherit;font-weight:700;cursor:pointer;min-height:48px}
-  .lang-switch-btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+  .lang-switch .lang-select{min-height:52px;font-size:1.05rem}
   .foot{color:var(--muted);font-size:.8rem;text-align:center;margin-top:8px}
+  /* RTL languages (Arabic / Persian / Hebrew): keep text readable without flipping the whole layout */
+  [dir="rtl"]{text-align:right}
+  .lang-box .lang-name[dir="rtl"],.stage .main-text[dir="rtl"],.stage .orig-text[dir="rtl"],.log .t[dir="rtl"],.log .o[dir="rtl"]{direction:rtl;unicode-bidi:plaintext}
+  .text-row input[dir="rtl"]{direction:rtl;text-align:right}
+  .interim[dir="rtl"]{direction:rtl}
 </style>
 </head>
 <body>
 <div class="wrap">
 
   <h1>ターン制 Web翻訳通話 <span style="font-size:.95rem">/ Turn-based Voice Translator</span></h1>
-  <p class="sub">押し続けて話す（長押しトーク） → 翻訳（端末内を優先し、使えない場合はWeb翻訳） → 相手の端末で読み上げ。対応言語：日本語・英語・中国語・韓国語・ベトナム語・タイ語。専用サーバーを持たないP2P接続の公開版です（接続の取り次ぎに公開MQTTリレーを使い、P2P接続できない時は発言も同リレー経由で届けます）。<br>
-  Hold to talk → translation (on-device first, web translation as fallback) → spoken aloud on your partner's device. Languages: Japanese, English, Chinese, Korean, Vietnamese, Thai. P2P edition with no app server (a public MQTT relay introduces the two devices, and carries messages as a fallback when the direct connection fails).</p>
+  <p class="sub">押し続けて話す（長押しトーク） → 翻訳（端末内を優先し、使えない場合はWeb翻訳） → 相手の端末で読み上げ。対応言語：18言語（日本語・英語・中国語・韓国語・ベトナム語・タイ語・イタリア語・フランス語・スペイン語・ドイツ語・ロシア語・ポルトガル語・アラビア語・ペルシア語・トルコ語・ヘブライ語・ヒンディー語・インドネシア語）。専用サーバーを持たないP2P接続の公開版です（接続の取り次ぎに公開MQTTリレーを使い、P2P接続できない時は発言も同リレー経由で届けます）。<br>
+  Hold to talk → translation (on-device first, web translation as fallback) → spoken aloud on your partner's device. Languages: 18 languages (Japanese, English, Chinese, Korean, Vietnamese, Thai, Italian, French, Spanish, German, Russian, Portuguese, Arabic, Persian, Turkish, Hebrew, Hindi, Indonesian). P2P edition with no app server (a public MQTT relay introduces the two devices, and carries messages as a fallback when the direct connection fails).</p>
 
   <div class="chips" aria-label="対応状況 / Capability status">
     <span class="chip"><span class="dot wait" id="dotSR"></span><span id="chipSR">音声認識 / Speech: …</span></span>
@@ -196,32 +195,27 @@
   <section id="setupView">
     <div class="card">
       <h2>1. あなたの言語 / Your language</h2>
-      <div class="role-grid" id="roleGrid">
-        <button type="button" class="role" data-lang="ja" aria-pressed="true">
-          <span class="big">🇯🇵 日本語で話す</span>
-          <span class="small">相手の言語に翻訳して届きます</span>
-        </button>
-        <button type="button" class="role" data-lang="en" aria-pressed="false">
-          <span class="big">🇬🇧 I speak English</span>
-          <span class="small">Translated into your partner's language</span>
-        </button>
-        <button type="button" class="role" data-lang="zh" aria-pressed="false">
-          <span class="big">🇨🇳 我说中文</span>
-          <span class="small">将翻译成对方的语言</span>
-        </button>
-        <button type="button" class="role" data-lang="ko" aria-pressed="false">
-          <span class="big">🇰🇷 한국어로 말하기</span>
-          <span class="small">상대방의 언어로 번역되어 전달됩니다</span>
-        </button>
-        <button type="button" class="role" data-lang="vi" aria-pressed="false">
-          <span class="big">🇻🇳 Tôi nói tiếng Việt</span>
-          <span class="small">Được dịch sang ngôn ngữ của đối phương</span>
-        </button>
-        <button type="button" class="role" data-lang="th" aria-pressed="false">
-          <span class="big">🇹🇭 ฉันพูดภาษาไทย</span>
-          <span class="small">แปลเป็นภาษาของคู่สนทนา</span>
-        </button>
-      </div>
+      <label class="flabel" for="roleSelect" style="margin-top:0">言語を選んでください / Choose your language</label>
+      <select class="lang-select" id="roleSelect" aria-label="あなたの言語 / Your language">
+        <option value="ja" selected>🇯🇵 日本語（Japanese）</option>
+        <option value="en">🇬🇧 English（英語）</option>
+        <option value="zh">🇨🇳 中文（中国語）</option>
+        <option value="ko">🇰🇷 한국어（韓国語）</option>
+        <option value="vi">🇻🇳 Tiếng Việt（ベトナム語）</option>
+        <option value="th">🇹🇭 ภาษาไทย（タイ語）</option>
+        <option value="it">🇮🇹 Italiano（イタリア語）</option>
+        <option value="fr">🇫🇷 Français（フランス語）</option>
+        <option value="es">🇪🇸 Español（スペイン語）</option>
+        <option value="de">🇩🇪 Deutsch（ドイツ語）</option>
+        <option value="ru">🇷🇺 Русский（ロシア語）</option>
+        <option value="pt">🇧🇷 Português（ポルトガル語）</option>
+        <option value="ar" dir="rtl" lang="ar">🇸🇦 العربية（アラビア語）</option>
+        <option value="fa" dir="rtl" lang="fa">🇮🇷 فارسی（ペルシア語）</option>
+        <option value="tr">🇹🇷 Türkçe（トルコ語）</option>
+        <option value="he" dir="rtl" lang="he">🇮🇱 עברית（ヘブライ語）</option>
+        <option value="hi">🇮🇳 हिन्दी（ヒンディー語）</option>
+        <option value="id">🇮🇩 Bahasa Indonesia（インドネシア語）</option>
+      </select>
       <p class="hint">2人がそれぞれ自分の言語を選ぶと、互いの言語に自動で翻訳されます。Each person picks their own language; messages are translated both ways automatically.</p>
 
       <h2 style="margin-top:22px">2. ルーム / Room</h2>
@@ -266,15 +260,27 @@
         <div class="lang-box peer"><div class="lang-cap">相手の言語 / Partner's language</div><div class="lang-name" id="peerLangLabel">未確認 / Unknown</div></div>
       </div>
       <div class="lang-switch">
-        <p class="lang-switch-cap">あなたの言語を切り替え（退出不要）/ Switch your language (no need to leave)</p>
-        <div class="lang-switch-grid" id="langSwitchGrid">
-          <button type="button" class="lang-switch-btn" data-switch-lang="ja" aria-pressed="true">🇯🇵 日本語</button>
-          <button type="button" class="lang-switch-btn" data-switch-lang="en" aria-pressed="false">🇬🇧 English</button>
-          <button type="button" class="lang-switch-btn" data-switch-lang="zh" aria-pressed="false">🇨🇳 中文</button>
-          <button type="button" class="lang-switch-btn" data-switch-lang="ko" aria-pressed="false">🇰🇷 한국어</button>
-          <button type="button" class="lang-switch-btn" data-switch-lang="vi" aria-pressed="false">🇻🇳 Tiếng Việt</button>
-          <button type="button" class="lang-switch-btn" data-switch-lang="th" aria-pressed="false">🇹🇭 ภาษาไทย</button>
-        </div>
+        <label class="lang-switch-cap" for="langSwitchSelect" style="display:block">あなたの言語を切り替え（退出不要）/ Switch your language (no need to leave)</label>
+        <select class="lang-select" id="langSwitchSelect" aria-label="あなたの言語を切り替え / Switch your language">
+          <option value="ja" selected>🇯🇵 日本語（Japanese）</option>
+          <option value="en">🇬🇧 English（英語）</option>
+          <option value="zh">🇨🇳 中文（中国語）</option>
+          <option value="ko">🇰🇷 한국어（韓国語）</option>
+          <option value="vi">🇻🇳 Tiếng Việt（ベトナム語）</option>
+          <option value="th">🇹🇭 ภาษาไทย（タイ語）</option>
+          <option value="it">🇮🇹 Italiano（イタリア語）</option>
+          <option value="fr">🇫🇷 Français（フランス語）</option>
+          <option value="es">🇪🇸 Español（スペイン語）</option>
+          <option value="de">🇩🇪 Deutsch（ドイツ語）</option>
+          <option value="ru">🇷🇺 Русский（ロシア語）</option>
+          <option value="pt">🇧🇷 Português（ポルトガル語）</option>
+          <option value="ar" dir="rtl" lang="ar">🇸🇦 العربية（アラビア語）</option>
+          <option value="fa" dir="rtl" lang="fa">🇮🇷 فارسی（ペルシア語）</option>
+          <option value="tr">🇹🇷 Türkçe（トルコ語）</option>
+          <option value="he" dir="rtl" lang="he">🇮🇱 עברית（ヘブライ語）</option>
+          <option value="hi">🇮🇳 हिन्दी（ヒンディー語）</option>
+          <option value="id">🇮🇩 Bahasa Indonesia（インドネシア語）</option>
+        </select>
       </div>
       <div class="btn-row">
         <button type="button" class="btn small" id="leaveBtn">退出 / Leave</button>
@@ -353,7 +359,7 @@
     </div>
   </section>
 
-  <p class="foot">ターン制Web翻訳通話 公開版（6言語対応） — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br>版 / Version: 2026-12-26-6lang-v7-langswitch</p>
+  <p class="foot">ターン制Web翻訳通話 公開版（18言語対応） — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br>版 / Version: 2026-12-26-18lang-v8</p>
 </div>
 
 <script>
@@ -362,10 +368,12 @@
   var $ = function(id){ return document.getElementById(id); };
 
   /* ---------- state ---------- */
-  /* Supported languages. Internal codes: ja/en/zh/ko/vi/th.
+  /* Supported languages (18). Internal codes:
+     ja/en/zh/ko/vi/th/it/fr/es/de/ru/pt/ar/fa/tr/he/hi/id.
      speech = BCP-47 for speech recognition & TTS
      web    = code for MyMemory / Google web translation
-     device = code for Chrome on-device Translator API */
+     device = code for Chrome on-device Translator API
+     rtl    = right-to-left script (Arabic / Persian / Hebrew) */
   var LANGS = {
     ja: { name:"日本語", speech:"ja-JP", web:"ja", device:"ja",
           hold:"押し続けて<br>話す", recording:"録音中…<br>離すと送信",
@@ -390,16 +398,87 @@
     th: { name:"ภาษาไทย", speech:"th-TH", web:"th", device:"th",
           hold:"กดค้าง<br>เพื่อพูด", recording:"กำลังบันทึก…<br>ปล่อยเพื่อส่ง",
           you:"คุณ", partner:"คู่สนทนา",
-          test:"นี่คือเสียงทดสอบ ข้อความของคู่สนทนาจะถูกอ่านด้วยเสียงนี้" }
+          test:"นี่คือเสียงทดสอบ ข้อความของคู่สนทนาจะถูกอ่านด้วยเสียงนี้" },
+    it: { name:"Italiano", speech:"it-IT", web:"it", device:"it",
+          hold:"Tieni premuto<br>per parlare", recording:"Registrazione…<br>Rilascia per inviare",
+          you:"Tu", partner:"Interlocutore",
+          test:"Questa è una prova. I messaggi del tuo interlocutore saranno letti con questa voce." },
+    fr: { name:"Français", speech:"fr-FR", web:"fr", device:"fr",
+          hold:"Maintiens<br>pour parler", recording:"Enregistrement…<br>Relâche pour envoyer",
+          you:"Vous", partner:"Partenaire",
+          test:"Ceci est un test. Les messages de votre partenaire seront lus avec cette voix." },
+    es: { name:"Español", speech:"es-ES", web:"es", device:"es",
+          hold:"Mantén<br>para hablar", recording:"Grabando…<br>Suelta para enviar",
+          you:"Tú", partner:"Interlocutor",
+          test:"Esto es una prueba. Los mensajes de tu interlocutor se leerán con esta voz." },
+    de: { name:"Deutsch", speech:"de-DE", web:"de", device:"de",
+          hold:"Halten<br>zum Sprechen", recording:"Aufnahme…<br>Loslassen zum Senden",
+          you:"Du", partner:"Gesprächspartner",
+          test:"Dies ist ein Test. Die Nachrichten deines Gesprächspartners werden mit dieser Stimme vorgelesen." },
+    ru: { name:"Русский", speech:"ru-RU", web:"ru", device:"ru",
+          hold:"Удерживайте<br>чтобы говорить", recording:"Запись…<br>Отпустите для отправки",
+          you:"Вы", partner:"Собеседник",
+          test:"Это тест. Сообщения вашего собеседника будут озвучены этим голосом." },
+    pt: { name:"Português", speech:"pt-BR", web:"pt", device:"pt",
+          hold:"Segure<br>para falar", recording:"Gravando…<br>Solte para enviar",
+          you:"Você", partner:"Interlocutor",
+          test:"Isto é um teste. As mensagens do seu interlocutor serão lidas com esta voz." },
+    ar: { name:"العربية", speech:"ar-SA", web:"ar", device:"ar", rtl:true,
+          hold:"اضغط مطولاً<br>للتحدث", recording:"جارٍ التسجيل…<br>اترك للإرسال",
+          you:"أنت", partner:"الطرف الآخر",
+          test:"هذا اختبار. ستُقرأ رسائل الطرف الآخر بهذا الصوت." },
+    fa: { name:"فارسی", speech:"fa-IR", web:"fa", device:"fa", rtl:true,
+          hold:"نگه دارید<br>تا صحبت کنید", recording:"در حال ضبط…<br>برای ارسال رها کنید",
+          you:"شما", partner:"طرف مقابل",
+          test:"این یک آزمایش است. پیام‌های طرف مقابل با این صدا خوانده می‌شود." },
+    tr: { name:"Türkçe", speech:"tr-TR", web:"tr", device:"tr",
+          hold:"Konuşmak için<br>basılı tutun", recording:"Kaydediliyor…<br>Göndermek için bırakın",
+          you:"Siz", partner:"Karşı taraf",
+          test:"Bu bir testtir. Karşı tarafın mesajları bu sesle okunacaktır." },
+    he: { name:"עברית", speech:"he-IL", web:"he", device:"he", rtl:true,
+          hold:"החזיקו<br>כדי לדבר", recording:"מקליט…<br>שחררו כדי לשלוח",
+          you:"את/ה", partner:"הצד השני",
+          test:"זוהי בדיקה. ההודעות של הצד השני ייקראו בקול הזה." },
+    hi: { name:"हिन्दी", speech:"hi-IN", web:"hi", device:"hi",
+          hold:"दबाकर<br>बोलें", recording:"रिकॉर्ड हो रहा है…<br>भेजने के लिए छोड़ें",
+          you:"आप", partner:"साथी",
+          test:"यह एक परीक्षण है। आपके साथी के संदेश इस आवाज़ में पढ़े जाएंगे।" },
+    id: { name:"Bahasa Indonesia", speech:"id-ID", web:"id", device:"id",
+          hold:"Tahan<br>untuk bicara", recording:"Merekam…<br>Lepas untuk kirim",
+          you:"Anda", partner:"Lawan bicara",
+          test:"Ini adalah tes. Pesan lawan bicara Anda akan dibacakan dengan suara ini." }
   };
   function langOf(code){ return LANGS[code] || LANGS.en; }
+  function isRtl(code){ return !!langOf(code).rtl; }
+  /* Set lang/dir on a text element so RTL scripts render correctly
+     without flipping the surrounding layout. */
+  function setTextDir(el, code){
+    if (!el) return;
+    el.setAttribute("lang", langOf(code).speech);
+    if (isRtl(code)) el.setAttribute("dir", "rtl");
+    else el.removeAttribute("dir");
+  }
+  /* TTS voice matching; Hebrew voices may use the legacy "iw" tag. */
+  function voiceMatchesLang(voiceLang, code){
+    if (!voiceLang) return false;
+    var v = voiceLang.toLowerCase();
+    if (v.indexOf(code) === 0) return true;
+    if (code === "he" && v.indexOf("iw") === 0) return true;
+    return false;
+  }
   function updateLangDisplay(){
     var mine = document.getElementById("myLangLabel");
     var peer = document.getElementById("peerLangLabel");
-    if (mine) mine.textContent = langOf(myLang).name;
-    if (peer) peer.textContent = peerLangKnown ? langOf(peerLang).name : "未確認 / Unknown";
-    document.querySelectorAll("#langSwitchGrid .lang-switch-btn").forEach(function(b){
-      b.setAttribute("aria-pressed", b.getAttribute("data-switch-lang") === myLang ? "true" : "false");
+    if (mine){ mine.textContent = langOf(myLang).name; setTextDir(mine, myLang); }
+    if (peer){
+      peer.textContent = peerLangKnown ? langOf(peerLang).name : "未確認 / Unknown";
+      if (peerLangKnown) setTextDir(peer, peerLang); else peer.removeAttribute("dir");
+    }
+    ["roleSelect", "langSwitchSelect"].forEach(function(id){
+      var sel = document.getElementById(id);
+      if (!sel) return;
+      if (sel.value !== myLang) sel.value = myLang;
+      setTextDir(sel, myLang);
     });
   }
   var myLang = "ja";
@@ -596,6 +675,7 @@
   }
   function updateTalkButton(){
     var btn = $("talkBtn");
+    setTextDir(btn, myLang);
     if (holding){
       btn.classList.add("recording");
       btn.innerHTML = recordingTalkLabel();
@@ -610,12 +690,10 @@
     // Until the partner's hello tells us their language, guess Japanese
     // (the host's usual language) unless we are the Japanese side.
     if (!connected && !peerLangKnown) peerLang = (lang === "ja") ? "en" : "ja";
-    var btns = document.querySelectorAll("#roleGrid .role");
-    btns.forEach(function(b){
-      b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
-    });
     updateTalkButton();
     updateLangDisplay();
+    setTextDir($("textInput"), lang);
+    setTextDir($("interim"), lang);
     if (!holding) $("talkStatus").textContent = holdInstruction();
     populateVoices();
     if (typeof updateWakeLockUI === "function") updateWakeLockUI();
@@ -623,18 +701,15 @@
     if (inRoom) sendData({ type:"hello", lang: myLang });
     checkTranslator();
   }
-  document.querySelectorAll("#roleGrid .role").forEach(function(b){
-    b.addEventListener("click", function(){ setRole(b.getAttribute("data-lang")); });
-  });
+  $("roleSelect").addEventListener("change", function(){ setRole(this.value); });
   /* In-call language switch: no need to leave the room. setRole updates the
      language display, talk button, TTS voice list and translation probe,
      saves the session, and sends a hello so the partner learns the new
      language. Speech recognition picks up myLang at the next hold, and
      send/receive translation always uses the current myLang/peerLang. */
-  document.querySelectorAll("#langSwitchGrid .lang-switch-btn").forEach(function(b){
-    b.addEventListener("click", function(){
-      var lang = b.getAttribute("data-switch-lang");
-      if (!LANGS[lang] || lang === myLang) return;
+  $("langSwitchSelect").addEventListener("change", function(){
+      var lang = this.value;
+      if (!LANGS[lang] || lang === myLang){ updateLangDisplay(); return; }
       if (holding) stopRecording(true); // cancel any in-progress hold; do not send
       setRole(lang);
       if (inRoom) setPresence(peerLangKnown ? "connected" : "waiting");
@@ -644,7 +719,6 @@
       setTimeout(function(){
         if (!holding && !recognizing) $("talkStatus").textContent = holdInstruction();
       }, 3000);
-    });
   });
 
   /* ---------- P2P: WebRTC data channel, signaled over a public MQTT relay ----------
@@ -1138,8 +1212,15 @@
       var parts = splitByMyLang(orig, trans, mine);
       main.textContent = parts.myText;
       sub.textContent = parts.otherText;
+      setTextDir(main, myLang);
+      setTextDir(sub, peerLang);
     }
-    else { main.textContent = orig; sub.textContent = (myLang === "ja") ? "（翻訳できませんでした）" : "(could not translate)"; }
+    else {
+      main.textContent = orig;
+      sub.textContent = (myLang === "ja") ? "（翻訳できませんでした）" : "(could not translate)";
+      setTextDir(main, mine ? myLang : peerLang);
+      setTextDir(sub, myLang);
+    }
   }
 
   /* ---------- log ---------- */
@@ -1164,6 +1245,8 @@
       '<p class="t">' + esc(bigText) + "</p>" +
       (smallText ? '<p class="o">' + esc(smallText) + "</p>" : "") +
       '<button type="button" class="btn small replay">🔊 ' + (myLang === "ja" ? "もう一度聞く" : "Play again") + "</button>";
+    setTextDir(li.querySelector(".t"), trans ? myLang : (mine ? myLang : peerLang));
+    if (smallText) setTextDir(li.querySelector(".o"), peerLang);
     li.querySelector(".replay").addEventListener("click", function(){
       // Replay the same text as before (translation if there is one),
       // spoken in that text's own language.
@@ -1391,8 +1474,8 @@
     var sel = $("voiceSelect");
     var prev = sel.value;
     sel.innerHTML = "";
-    var prefix = myLang; // we read translations into our own language
-    var matched = voices.filter(function(v){ return v.lang && v.lang.toLowerCase().indexOf(prefix) === 0; });
+    // we read translations into our own language
+    var matched = voices.filter(function(v){ return voiceMatchesLang(v.lang, myLang); });
     var list = matched.length ? matched : voices;
     if (!list.length){
       var opt = document.createElement("option");
@@ -1450,7 +1533,7 @@
       var u = new SpeechSynthesisUtterance(text);
       u.lang = langOf(lang).speech;
       var v = currentVoice();
-      if (v && v.lang && v.lang.toLowerCase().indexOf(lang) === 0) u.voice = v;
+      if (v && voiceMatchesLang(v.lang, lang)) u.voice = v;
       u.rate = parseFloat($("rateRange").value);
       u.pitch = parseFloat($("pitchRange").value);
       window.speechSynthesis.speak(u);
