@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<script>window.APP_VERSION="2026-12-26-6lang-v2";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
+<script>window.APP_VERSION="2026-12-26-mqtt-fallback-v3";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
 <link rel="icon" href="data:," />
 <title>ターン制Web翻訳通話 公開版</title>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -159,8 +159,8 @@
 <div class="wrap">
 
   <h1>ターン制 Web翻訳通話 <span style="font-size:.95rem">/ Turn-based Voice Translator</span></h1>
-  <p class="sub">押し続けて話す（長押しトーク） → 翻訳（端末内を優先し、使えない場合はWeb翻訳） → 相手の端末で読み上げ。対応言語：日本語・英語・中国語・韓国語・ベトナム語・タイ語。専用サーバーを持たないP2P接続の公開版です（接続の取り次ぎだけ公開MQTTリレーを使います）。<br>
-  Hold to talk → translation (on-device first, web translation as fallback) → spoken aloud on your partner's device. Languages: Japanese, English, Chinese, Korean, Vietnamese, Thai. P2P edition with no app server (a public MQTT relay is used only to introduce the two devices).</p>
+  <p class="sub">押し続けて話す（長押しトーク） → 翻訳（端末内を優先し、使えない場合はWeb翻訳） → 相手の端末で読み上げ。対応言語：日本語・英語・中国語・韓国語・ベトナム語・タイ語。専用サーバーを持たないP2P接続の公開版です（接続の取り次ぎに公開MQTTリレーを使い、P2P接続できない時は発言も同リレー経由で届けます）。<br>
+  Hold to talk → translation (on-device first, web translation as fallback) → spoken aloud on your partner's device. Languages: Japanese, English, Chinese, Korean, Vietnamese, Thai. P2P edition with no app server (a public MQTT relay introduces the two devices, and carries messages as a fallback when the direct connection fails).</p>
 
   <div class="chips" aria-label="対応状況 / Capability status">
     <span class="chip"><span class="dot wait" id="dotSR"></span><span id="chipSR">音声認識 / Speech: …</span></span>
@@ -171,8 +171,8 @@
 
   <div class="web-note" id="webNote" role="note">
     <span class="web-note-title">Web翻訳についての注意 / About web translation</span>
-    端末内翻訳が使えない環境では、自動で<strong>Web翻訳</strong>に切り替わります。その場合、翻訳する文は外部の無料翻訳サービス（MyMemory／Google翻訳）に送られます。機密性の高い内容は送らないでください。また、無料サービスには1日の利用上限（無料枠）があり、上限に達すると翻訳できず原文のまま届くことがあります。<br>
-    When on-device translation is unavailable, this page automatically falls back to <strong>web translation</strong>. In that case, the text to be translated is sent to external free translation services (MyMemory / Google Translate). Please do not send confidential content. Free services have a daily quota — if the quota is reached, translation may fail and the original text will be delivered as-is.
+    端末内翻訳が使えない環境では、自動で<strong>Web翻訳</strong>に切り替わります。その場合、翻訳する文は外部の無料翻訳サービス（MyMemory／Google翻訳）に送られます。P2P接続できない時は発言が公開MQTTリレーを経由することもあります。機密性の高い内容は送らないでください。また、無料サービスには1日の利用上限（無料枠）があり、上限に達すると翻訳できず原文のまま届くことがあります。<br>
+    When on-device translation is unavailable, this page automatically falls back to <strong>web translation</strong>. In that case, the text to be translated is sent to external free translation services (MyMemory / Google Translate). Messages may also pass through the public MQTT relay when the direct connection fails. Please do not send confidential content. Free services have a daily quota — if the quota is reached, translation may fail and the original text will be delivered as-is.
   </div>
 
   <div class="banner" id="banner" role="alert">
@@ -372,10 +372,11 @@
   var conn = null, connected = false;   // conn wraps the WebRTC data channel: conn.send(obj)
   var mqttClient = null, pc = null, dc = null, sigTopic = null;
   var myPid = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  var pendingIce = [], remoteDescSet = false, joinTimer = null, joinTries = 0, amHost = false;
+  var pendingIce = [], remoteDescSet = false, joinTimer = null, joinTries = 0, amHost = false, lastOfferAt = 0;
   var recognition = null, recording = false, finalText = "";
   var holding = false, recognizing = false, restartTimer = null, suppressSend = false, holdError = null;
   var msgSeq = 0;
+  var seenMsgIds = {}, seenMsgOrder = []; // dedupe across P2P + MQTT fallback delivery
   var inRoom = false, intentionalLeave = false;
   var wakeLock = null, wakeLockEnabled = true, wakeLockSupported = ("wakeLock" in navigator);
   var reconnectTimer = null, reconnectAttempts = 0, isReconnecting = false, watchdogTimer = null, hadConnected = false;
@@ -580,7 +581,7 @@
     populateVoices();
     if (typeof updateWakeLockUI === "function") updateWakeLockUI();
     if (inRoom) saveSession();
-    if (connected && conn) conn.send({ type:"hello", lang: myLang });
+    if (inRoom) sendData({ type:"hello", lang: myLang });
     checkTranslator();
   }
   document.querySelectorAll("#roleGrid .role").forEach(function(b){
@@ -588,8 +589,10 @@
   });
 
   /* ---------- P2P: WebRTC data channel, signaled over a public MQTT relay ----------
-     Same approach as Trystero's MQTT strategy: the relay only introduces the two
-     devices; utterances travel peer-to-peer over the WebRTC data channel. */
+     Utterances prefer the WebRTC data channel. When it is not open (NAT /
+     network conditions can prevent or drop it), the same message is carried
+     by the MQTT relay instead, so a flaky P2P link no longer loses speech.
+     Every message carries a unique id and receivers process each id once. */
   var MQTT_URL = "wss://broker.emqx.io:8084/mqtt";
   var ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
   function setP2P(cls, text){ setChip("dotP2P","chipP2P", cls, text); }
@@ -723,9 +726,26 @@
     reconnectTimer = setTimeout(function(){
       reconnectTimer = null;
       if (!inRoom || intentionalLeave || connected) { isReconnecting = false; showReconnectStatus(false); return; }
-      // Tear down whatever is left (without sending "bye") and rejoin the same room/role.
-      closeConnectionQuietly();
-      startSignaling(roomCode, amHost);
+      // Retry the P2P link without dropping the MQTT relay: the relay is
+      // also the message fallback, so it must stay up while P2P retries.
+      if (mqttClient && mqttClient.connected){
+        try{ if (dc) dc.close(); }catch(e){}
+        try{ if (pc) pc.close(); }catch(e){}
+        dc = null; pc = null; conn = null; connected = false;
+        if (!amHost){
+          sigSend({ kind:"join" });
+          if (joinTimer) clearInterval(joinTimer);
+          joinTimer = setInterval(function(){
+            if (connected || !inRoom || intentionalLeave){ clearInterval(joinTimer); joinTimer = null; return; }
+            sigSend({ kind:"join" });
+          }, 2500);
+        } else {
+          sendData({ type:"hello", lang: myLang });
+        }
+      } else {
+        closeConnectionQuietly();
+        startSignaling(roomCode, amHost);
+      }
       // If that attempt also fails to connect, the watchdog / channel-close handlers will schedule again.
       // (A guest with an active join-retry is already retrying — don't tear it down.)
       setTimeout(function(){
@@ -780,9 +800,22 @@
     window.scrollTo(0,0);
   }
   function sigSend(obj){
-    if (!mqttClient || !sigTopic) return;
+    if (!mqttClient || !sigTopic) return false;
     obj.from = myPid;
-    try{ mqttClient.publish(sigTopic, JSON.stringify(obj)); }catch(e){}
+    try{ mqttClient.publish(sigTopic, JSON.stringify(obj)); return true; }catch(e){ return false; }
+  }
+  function p2pOpen(){ return !!(dc && dc.readyState === "open"); }
+  function relayReady(){ return !!(mqttClient && sigTopic); }
+  /* Send one app message (hello / utterance). P2P data channel first;
+     MQTT relay fallback when the channel is not open. Returns the route
+     used: "p2p", "relay", or null when neither path is available. */
+  function sendData(obj){
+    if (!obj.id) obj.id = myPid + "-" + Date.now() + "-" + (++msgSeq);
+    if (p2pOpen()){
+      try{ dc.send(JSON.stringify(obj)); return "p2p"; }catch(e){ /* fall through to relay */ }
+    }
+    if (relayReady() && sigSend({ kind:"data", data: obj })) return "relay";
+    return null;
   }
   function makePC(){
     var p = new RTCPeerConnection({ iceServers: ICE_SERVERS });
@@ -793,8 +826,9 @@
     p.onconnectionstatechange = function(){
       if (!pc) return;
       if (pc.connectionState === "failed"){
-        var wasConnected = connected; connected = false;
-        if (inRoom && !intentionalLeave && wasConnected){
+        connected = false; conn = null;
+        if (inRoom && !intentionalLeave){
+          setP2P("wait", "P2P接続 / Connection: 直接接続不可（リレーで送受信中）");
           scheduleReconnect("ice-failed");
         } else {
           setP2P("ng", "P2P接続 / Connection: 失敗");
@@ -814,11 +848,11 @@
     dc.onopen = function(){
       if (joinTimer){ clearInterval(joinTimer); joinTimer = null; }
       connected = true; hadConnected = true;
-      conn = { send: function(obj){ try{ dc.send(JSON.stringify(obj)); }catch(e){} } };
+      conn = { send: sendData };
       setP2P("ok", "P2P接続 / Connection: 接続中");
       onConnectedRestored();
       requestWakeLock();
-      conn.send({ type:"hello", lang: myLang });
+      sendData({ type:"hello", lang: myLang });
     };
     dc.onmessage = function(ev){
       var data = null;
@@ -840,6 +874,10 @@
       if (msg.kind === "join" && amHost){
         // Guest is asking to connect: (re)create a peer connection and offer.
         if (pc && dc && dc.readyState === "open") return;
+        // Guest retries join every few seconds; don't restart ICE each time.
+        if (pc && pc.connectionState !== "failed" && pc.connectionState !== "closed" &&
+            Date.now() - lastOfferAt < 10000) return;
+        lastOfferAt = Date.now();
         if (pc){ try{ pc.close(); }catch(e){} }
         pc = makePC();
         wireChannel(pc.createDataChannel("chat"));
@@ -862,8 +900,11 @@
         var cand = new RTCIceCandidate(msg.candidate);
         if (remoteDescSet) pc.addIceCandidate(cand).catch(function(){});
         else pendingIce.push(cand);
+      } else if (msg.kind === "data" && msg.data){
+        // MQTT fallback delivery of an app message (hello / utterance).
+        handleData(msg.data);
       } else if (msg.kind === "bye"){
-        if (connected){ connected = false; conn = null; setPresence("left"); setP2P("wait", "P2P接続 / Connection: 切断"); }
+        connected = false; conn = null; setPresence("left"); setP2P("wait", "P2P接続 / Connection: 切断");
       }
     }catch(e){ /* ignore malformed signals */ }
   }
@@ -878,6 +919,7 @@
     mqttClient = mqtt.connect(MQTT_URL, { clientId: "twtc-" + myPid, clean: true, reconnectPeriod: 3000, connectTimeout: 15000 });
     mqttClient.on("connect", function(){
       mqttClient.subscribe(sigTopic, function(){
+        sendData({ type:"hello", lang: myLang });
         if (amHost){
           setP2P("wait", "P2P接続 / Connection: 相手を待機中");
         } else {
@@ -977,12 +1019,20 @@
   /* ---------- receiving ---------- */
   async function handleData(data){
     if (!data || typeof data !== "object") return;
+    if (data.id){
+      if (seenMsgIds[data.id]) return; // already processed via the other route
+      seenMsgIds[data.id] = true;
+      seenMsgOrder.push(data.id);
+      if (seenMsgOrder.length > 500){ delete seenMsgIds[seenMsgOrder.shift()]; }
+    }
     if (data.type === "hello"){
       if (LANGS[data.lang]) peerLang = data.lang;
       setPresence("connected");
+      if (!data.ack && inRoom) sendData({ type:"hello", lang: myLang, ack: true });
       return;
     }
     if (data.type !== "utterance") return;
+    setPresence("connected");
     var orig = data.orig || "";
     var srcLang = LANGS[data.src] ? data.src : peerLang;
     peerLang = srcLang;
@@ -1056,18 +1106,20 @@
   async function sendUtterance(text){
     text = (text || "").trim();
     if (!text) return;
-    if (!connected || !conn){
+    if (!p2pOpen() && !relayReady()){
       showBanner((myLang === "ja")
         ? "まだ相手と接続していません。相手が参加してから送ってください。（表示の確認のため、自分のログには残ります）"
         : "Not connected to your partner yet. (Saved to your log so you can check the layout.)");
     }
     $("talkStatus").textContent = (myLang === "ja") ? "翻訳しています…" : "Translating…";
     var trans = await translateText(text, myLang, peerLang); // null on failure -> receiver translates
-    var msg = { type:"utterance", id: Date.now() + "-" + (++msgSeq), orig: text, trans: trans, src: myLang, tgt: peerLang, ts: Date.now() };
-    if (connected && conn){ try{ conn.send(msg); }catch(e){} }
+    var msg = { type:"utterance", id: myPid + "-" + Date.now() + "-" + (++msgSeq), orig: text, trans: trans, src: myLang, tgt: peerLang, ts: Date.now() };
+    var route = sendData(msg);
     displayStage(text, trans, true);
     addLog(text, trans, true);
-    $("talkStatus").textContent = (myLang === "ja") ? "送信しました。" : "Sent.";
+    $("talkStatus").textContent = (route === "relay")
+      ? ((myLang === "ja") ? "送信しました（リレー経由）。" : "Sent (via relay).")
+      : ((myLang === "ja") ? "送信しました。" : "Sent.");
     setTimeout(function(){
       if (!holding && !recognizing) $("talkStatus").textContent = holdInstruction();
     }, 3000);
