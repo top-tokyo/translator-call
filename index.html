@@ -7,9 +7,9 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<script>window.APP_VERSION="2026-12-26-18lang-v9";(function(){try{if(sessionStorage.getItem("tc-ver-checked"))return;sessionStorage.setItem("tc-ver-checked","1");fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==window.APP_VERSION){var u=new URL(location.href);u.searchParams.set("v",Date.now());location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
+<script>window.APP_VERSION="2026-12-27-32lang-v10";</script>
 <link rel="icon" href="data:," />
-<title>ターン制Web翻訳通話 公開版</title>
+<title>World Call — リアルタイム翻訳通話 / World Call — Real-time Voice Translator</title>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>
   :root{
@@ -46,11 +46,12 @@
   .card h2{font-size:1.05rem;margin:0 0 10px}
   .card h3{font-size:.95rem;margin:18px 0 8px}
   .lang-select{
-    width:100%;min-height:56px;border:2px solid var(--accent);border-radius:14px;
-    padding:12px 14px;font:inherit;font-size:1.1rem;font-weight:700;
-    background:var(--accent-soft);color:var(--ink);cursor:pointer;
+    width:100%;border:2px solid var(--line);border-radius:12px;padding:12px;
+    font:inherit;font-size:1.1rem;font-weight:700;min-height:52px;
+    background:var(--surface2);color:var(--ink);cursor:pointer;
   }
-  .lang-select[dir="rtl"]{direction:rtl;text-align:right}
+  .lang-select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .role[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
   label.flabel{display:block;font-size:.85rem;font-weight:600;margin:14px 0 6px}
   .code-row{display:flex;gap:10px;flex-wrap:wrap}
   .code-input{
@@ -84,6 +85,30 @@
   .room-code{font-size:1.9rem;font-weight:800;letter-spacing:.3em;font-variant-numeric:tabular-nums}
   .presence{font-size:.92rem;font-weight:600}
   .presence .dot{display:inline-block;vertical-align:middle;margin-right:6px}
+  .lang-bar{
+    position:sticky;top:8px;z-index:30;
+    display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch;
+    background:var(--surface);border:2px solid var(--accent);border-radius:var(--radius);
+    padding:12px;margin:0 0 16px;box-shadow:0 8px 24px rgba(0,0,0,.18);
+  }
+  .lang-side{border-radius:12px;padding:10px 8px;text-align:center;min-width:0}
+  .lang-side.mine{background:var(--accent-soft)}
+  .lang-side.partner{background:var(--surface2)}
+  .lang-side.unknown{opacity:.75}
+  .lang-who{display:block;font-size:.85rem;font-weight:700;color:var(--muted);letter-spacing:.04em}
+  .lang-name{display:block;font-size:clamp(1.45rem,6.5vw,2.1rem);font-weight:800;line-height:1.6;margin:2px 0;overflow-wrap:anywhere}
+  .lang-sub{display:block;font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+  .lang-arrow{align-self:center;font-size:1.5rem;font-weight:800;color:var(--accent)}
+  button.lang-side{border:2px solid transparent;font:inherit;color:var(--ink);cursor:pointer;width:100%}
+  button.lang-side:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .lang-change{
+    display:inline-block;margin-top:6px;font-size:.78rem;font-weight:700;color:var(--accent);
+    border:1px solid var(--accent);border-radius:999px;padding:2px 10px;background:var(--surface);
+  }
+  .lang-switch-panel{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px}
+  .lang-switch-title{font-size:.92rem;font-weight:700;margin:0 0 4px}
+  .lang-switch-note{font-size:.82rem;color:var(--muted);margin:0 0 10px}
+
   .stage{
     background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
     padding:20px 18px;margin:0 0 16px;min-height:170px;display:flex;flex-direction:column;justify-content:center;
@@ -96,7 +121,7 @@
   .talk-btn{
     width:132px;height:132px;border-radius:50%;border:none;cursor:pointer;
     background:var(--accent);color:var(--accent-ink);
-    font:inherit;font-weight:800;font-size:1.05rem;line-height:1.3;
+    font:inherit;font-weight:800;font-size:1.05rem;line-height:1.5;
     box-shadow:0 6px 22px rgba(0,0,0,.22);touch-action:none;
     user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   }
@@ -123,8 +148,24 @@
   .log .t{font-size:1.05rem;font-weight:600;margin:0;overflow-wrap:anywhere}
   .log .o{font-size:.9rem;color:var(--muted);margin:2px 0 0;overflow-wrap:anywhere}
   .log .replay{margin-top:6px}
-  .phrase-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-  .phrase-grid button{text-align:left;line-height:1.35}
+  .phrase-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+  .phrase-btn{
+    border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:12px;
+    padding:10px 12px;font:inherit;cursor:pointer;text-align:left;min-height:58px;line-height:1.35;
+  }
+  .phrase-btn .phrase-ja{display:block;font-weight:700;font-size:1rem}
+  .phrase-btn .phrase-en{display:block;font-size:.78rem;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+  .phrase-btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+  .phrase-btn:disabled{opacity:.45;cursor:not-allowed}
+  .phrase-preview{
+    border:2px solid var(--accent);border-radius:12px;padding:14px;margin-top:14px;background:var(--surface2);
+  }
+  .phrase-preview h3{margin:0 0 6px;font-size:1rem}
+  .phrase-preview p{margin:0;font-size:1.02rem;line-height:1.65;overflow-wrap:anywhere;white-space:pre-line}
+  .phrase-preview .btn-row{margin-top:12px}
+  .log-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  .log-head h2{margin:0}
+  .log-save-status{font-size:.85rem;color:var(--muted);margin:8px 0 0}
   .empty{color:var(--muted);font-size:.92rem}
   .settings label.flabel{margin-top:16px}
   select{
@@ -151,41 +192,49 @@
   details.card ol{margin:8px 0 4px;padding-left:1.3em;font-size:.92rem}
   details.card li{margin:5px 0}
   code{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.88em;overflow-wrap:anywhere}
-  .lang-bar{display:flex;gap:10px;align-items:stretch;margin-top:14px}
-  .lang-box{flex:1;border:2px solid var(--accent);border-radius:14px;padding:10px 12px;text-align:center;background:var(--accent-soft)}
-  .lang-box.peer{border-color:var(--line);background:var(--surface2)}
-  .lang-box .lang-cap{font-size:.8rem;font-weight:700;color:var(--muted)}
-  .lang-box .lang-name{font-size:1.6rem;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
-  .lang-arrow{align-self:center;font-size:1.4rem;font-weight:800;color:var(--muted)}
-  .lang-switch{margin-top:12px}
-  .lang-switch .lang-switch-cap{font-size:.85rem;font-weight:700;color:var(--muted);margin:0 0 8px}
-  .lang-switch .lang-select{min-height:52px;font-size:1.05rem}
   .foot{color:var(--muted);font-size:.8rem;text-align:center;margin-top:8px}
-  /* RTL languages (Arabic / Persian / Hebrew): keep text readable without flipping the whole layout */
-  [dir="rtl"]{text-align:right}
-  .lang-box .lang-name[dir="rtl"],.stage .main-text[dir="rtl"],.stage .orig-text[dir="rtl"],.log .t[dir="rtl"],.log .o[dir="rtl"]{direction:rtl;unicode-bidi:plaintext}
-  .text-row input[dir="rtl"]{direction:rtl;text-align:right}
-  .interim[dir="rtl"]{direction:rtl}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <h1>ターン制 Web翻訳通話 <span style="font-size:.95rem">/ Turn-based Voice Translator</span></h1>
-  <p class="sub">押し続けて話す（長押しトーク） → 翻訳（端末内を優先し、使えない場合はWeb翻訳） → 相手の端末で読み上げ。対応言語：18言語（日本語・英語・中国語・韓国語・ベトナム語・タイ語・イタリア語・フランス語・スペイン語・ドイツ語・ロシア語・ポルトガル語・アラビア語・ペルシア語・トルコ語・ヘブライ語・ヒンディー語・インドネシア語）。専用サーバーを持たないP2P接続の公開版です（接続の取り次ぎに公開MQTTリレーを使い、P2P接続できない時は発言も同リレー経由で届けます）。<br>
-  Hold to talk → translation (on-device first, web translation as fallback) → spoken aloud on your partner's device. Languages: 18 languages (Japanese, English, Chinese, Korean, Vietnamese, Thai, Italian, French, Spanish, German, Russian, Portuguese, Arabic, Persian, Turkish, Hebrew, Hindi, Indonesian). P2P edition with no app server (a public MQTT relay introduces the two devices, and carries messages as a fallback when the direct connection fails).</p>
+    <div class="lang-bar hidden" id="langBar" aria-live="polite" aria-label="言語 / Languages">
+      <button type="button" class="lang-side mine" id="myLangBtn" aria-haspopup="true" aria-expanded="false" aria-controls="langSwitchPanel" aria-label="あなたの言語を変更 / Change your language">
+        <span class="lang-who" id="myLangWho">あなた</span>
+        <span class="lang-name" id="myLangName" dir="auto">🇯🇵 日本語</span>
+        <span class="lang-sub" id="myLangSub">音声認識: ja-JP</span>
+        <span class="lang-change" id="langChangeHint">変更 / Change ▾</span>
+      </button>
+      <div class="lang-arrow" aria-hidden="true">⇄</div>
+      <div class="lang-side partner unknown" id="peerLangSide">
+        <span class="lang-who" id="peerLangWho">相手</span>
+        <span class="lang-name" id="peerLangName" dir="auto">未確定</span>
+        <span class="lang-sub" id="peerLangSub">相手の参加待ち</span>
+      </div>
+      <div class="lang-switch-panel hidden" id="langSwitchPanel">
+        <p class="lang-switch-title">あなたの言語を切り替える / Switch your language</p>
+        <p class="lang-switch-note">退出しなくても切り替えられます。切り替えると相手の画面の言語表示にもすぐ反映されます。<br>
+        Switch without leaving the room. Your partner's language display updates right away.</p>
+        <label class="flabel" for="langSelectSwitch" style="margin-top:0">Choose your language</label>
+        <select class="lang-select" id="langSelectSwitch" aria-label="Choose your language"></select>
+      </div>
+    </div>
+
+  <h1>World Call <span style="font-size:.95rem">— リアルタイム翻訳通話 / Real-time Voice Translator</span></h1>
+  <p class="sub">押し続けて話す（長押しトーク） → 翻訳（端末内を優先し、使えない場合はWeb翻訳） → 相手の端末で読み上げ。対応32言語：日本語・英語・中国語（簡体字・繁体字）・韓国語・ベトナム語・タイ語・イタリア語・フランス語・スペイン語・ドイツ語・ロシア語・ポルトガル語・ウクライナ語・オランダ語・ポーランド語・アラビア語・ペルシア語・トルコ語・ヘブライ語・ヒンディー語・インドネシア語・ウルドゥー語・タガログ語・ミャンマー語・クメール語・ネパール語・ベンガル語・マレー語・スワヒリ語・タミル語・テルグ語。専用サーバーを持たないP2P接続の公開版です（接続の取り次ぎに公開MQTTリレーを使い、直接接続できない場合は発言もその中継経由で届きます。ルームコードを知っている人は参加できるため、機密性の高い内容には使わないでください）。<br>
+  Hold to talk → translation (on-device first, web translation as fallback) → spoken aloud on your partner's device. 32 languages: Japanese, English, Chinese (Simplified & Traditional), Korean, Vietnamese, Thai, Italian, French, Spanish, German, Russian, Portuguese, Ukrainian, Dutch, Polish, Arabic, Persian, Turkish, Hebrew, Hindi, Indonesian, Urdu, Tagalog, Burmese, Khmer, Nepali, Bengali, Malay, Swahili, Tamil, Telugu. P2P edition with no app server (a public MQTT relay introduces the two devices, and if a direct connection cannot be established, messages are delivered through that relay instead. Anyone who knows the room code can join, so do not use it for confidential content).</p>
 
   <div class="chips" aria-label="対応状況 / Capability status">
     <span class="chip"><span class="dot wait" id="dotSR"></span><span id="chipSR">音声認識 / Speech: …</span></span>
     <span class="chip"><span class="dot wait" id="dotTR"></span><span id="chipTR">翻訳 / Translation: …</span></span>
-    <span class="chip"><span class="dot wait" id="dotP2P"></span><span id="chipP2P">P2P接続 / Connection: 未接続</span></span>
+    <span class="chip"><span class="dot wait" id="dotP2P"></span><span id="chipP2P">接続 / Connection: 未接続</span></span>
     <span class="chip"><span class="dot wait" id="dotWL"></span><span id="chipWL">画面スリープ防止 / Wake Lock: —</span></span>
   </div>
 
   <div class="web-note" id="webNote" role="note">
     <span class="web-note-title">Web翻訳についての注意 / About web translation</span>
-    端末内翻訳が使えない環境では、自動で<strong>Web翻訳</strong>に切り替わります。その場合、翻訳する文は外部の無料翻訳サービス（MyMemory／Google翻訳）に送られます。P2P接続できない時は発言が公開MQTTリレーを経由することもあります。機密性の高い内容は送らないでください。また、無料サービスには1日の利用上限（無料枠）があり、上限に達すると翻訳できず原文のまま届くことがあります。<br>
-    When on-device translation is unavailable, this page automatically falls back to <strong>web translation</strong>. In that case, the text to be translated is sent to external free translation services (MyMemory / Google Translate). Messages may also pass through the public MQTT relay when the direct connection fails. Please do not send confidential content. Free services have a daily quota — if the quota is reached, translation may fail and the original text will be delivered as-is.
+    端末内翻訳が使えない環境では、自動で<strong>Web翻訳</strong>に切り替わります。その場合、翻訳する文は外部の無料翻訳サービス（MyMemory／Google翻訳）に送られます。機密性の高い内容は送らないでください。また、無料サービスには1日の利用上限（無料枠）があり、上限に達すると翻訳できず原文のまま届くことがあります。<br>
+    When on-device translation is unavailable, this page automatically falls back to <strong>web translation</strong>. In that case, the text to be translated is sent to external free translation services (MyMemory / Google Translate). Please do not send confidential content. Free services have a daily quota — if the quota is reached, translation may fail and the original text will be delivered as-is.
   </div>
 
   <div class="banner" id="banner" role="alert">
@@ -197,28 +246,10 @@
   <section id="setupView">
     <div class="card">
       <h2>1. あなたの言語 / Your language</h2>
-      <label class="flabel" for="roleSelect" style="margin-top:0">言語を選んでください / Choose your language</label>
-      <select class="lang-select" id="roleSelect" aria-label="あなたの言語 / Your language">
-        <option value="ja" selected>🇯🇵 日本語（Japanese）</option>
-        <option value="en">🇬🇧 English（英語）</option>
-        <option value="zh">🇨🇳 中文（中国語）</option>
-        <option value="ko">🇰🇷 한국어（韓国語）</option>
-        <option value="vi">🇻🇳 Tiếng Việt（ベトナム語）</option>
-        <option value="th">🇹🇭 ภาษาไทย（タイ語）</option>
-        <option value="it">🇮🇹 Italiano（イタリア語）</option>
-        <option value="fr">🇫🇷 Français（フランス語）</option>
-        <option value="es">🇪🇸 Español（スペイン語）</option>
-        <option value="de">🇩🇪 Deutsch（ドイツ語）</option>
-        <option value="ru">🇷🇺 Русский（ロシア語）</option>
-        <option value="pt">🇧🇷 Português（ポルトガル語）</option>
-        <option value="ar" dir="rtl" lang="ar">🇸🇦 العربية（アラビア語）</option>
-        <option value="fa" dir="rtl" lang="fa">🇮🇷 فارسی（ペルシア語）</option>
-        <option value="tr">🇹🇷 Türkçe（トルコ語）</option>
-        <option value="he" dir="rtl" lang="he">🇮🇱 עברית（ヘブライ語）</option>
-        <option value="hi">🇮🇳 हिन्दी（ヒンディー語）</option>
-        <option value="id">🇮🇩 Bahasa Indonesia（インドネシア語）</option>
-      </select>
-      <p class="hint">2人がそれぞれ自分の言語を選ぶと、互いの言語に自動で翻訳されます。Each person picks their own language; messages are translated both ways automatically.</p>
+      <label class="flabel" for="langSelectSetup" style="margin-top:0">Choose your language</label>
+      <select class="lang-select" id="langSelectSetup" aria-label="Choose your language"></select>
+      <p class="hint">プルダウンから自分の言語を選んでください（全32言語、地域ごとにグループ表示）。2人がそれぞれ自分の言語を選ぶと、互いの言語に自動で翻訳されます。通話中も退出せずに、画面上部の自分の言語をタップしてプルダウンで切り替えられます。<br>
+      Pick your language from the dropdown (32 languages, grouped by region). Each person picks their own language; messages are translated both ways automatically. You can also switch during the call — tap your language at the top of the call screen and use the dropdown, no need to leave.</p>
 
       <h2 style="margin-top:22px">2. ルーム / Room</h2>
       <button type="button" class="btn primary block" id="createBtn">ルームを作る（コード発行）/ Create a room</button>
@@ -227,8 +258,8 @@
         <input class="code-input" id="joinCode" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000" aria-label="6桁コード / 6-digit code">
         <button type="button" class="btn primary" id="joinBtn">参加 / Join</button>
       </div>
-      <p class="hint">2人用です。作った人がコードを相手に伝え、相手が同じコードで参加すると直接つながります。<br>
-      For two people. Share the code; when your partner joins with it, the devices connect directly (P2P).</p>
+      <p class="hint">2人用です。作った人がコードを相手に伝え、相手が同じコードで参加するとつながります（直接接続できない回線同士でも、中継経由で発言が届きます）。<br>
+      For two people. Share the code; when your partner joins with it, you are connected (even on networks where a direct connection fails, messages arrive via the relay).</p>
     </div>
 
     <details class="card">
@@ -242,7 +273,7 @@
       <div class="btn-row">
         <button type="button" class="btn" id="downloadBtn">このページをダウンロード / Download this page (.html)</button>
       </div>
-      <p class="hint">接続の取り次ぎ（シグナリング）には無料の公開MQTTリレーを使い、会話データは端末同士の直接通信（WebRTC）で流れます。翻訳は端末内を優先しますが、端末内翻訳が使えない場合はWeb翻訳（外部の無料翻訳サービス）を使います。Web翻訳使用時は翻訳文が外部サービスに送られ、無料枠の上限があります。</p>
+      <p class="hint">接続の取り次ぎ（シグナリング）には無料の公開MQTTリレーを使います。会話データは原則として端末同士の直接通信（WebRTC）で流れますが、直接接続が確立しない・切れた場合や、相手への到達確認が取れない場合は、発言が届くよう自動で公開MQTTリレー経由でも送り直します（重複表示はしません）。翻訳は端末内を優先しますが、端末内翻訳が使えない場合はWeb翻訳（外部の無料翻訳サービス）を使います。Web翻訳使用時は翻訳文が外部サービスに送られ、無料枠の上限があります。</p>
     </details>
   </section>
 
@@ -255,34 +286,6 @@
           <div class="room-code" id="roomCodeLabel">------</div>
         </div>
         <div class="presence"><span class="dot wait" id="peerDot"></span><span id="peerLabel">相手を待っています… / Waiting for partner…</span></div>
-      </div>
-      <div class="lang-bar" aria-live="polite">
-        <div class="lang-box"><div class="lang-cap">あなたの言語 / Your language</div><div class="lang-name" id="myLangLabel">日本語</div></div>
-        <div class="lang-arrow">⇄</div>
-        <div class="lang-box peer"><div class="lang-cap">相手の言語 / Partner's language</div><div class="lang-name" id="peerLangLabel">未確認 / Unknown</div></div>
-      </div>
-      <div class="lang-switch">
-        <label class="lang-switch-cap" for="langSwitchSelect" style="display:block">あなたの言語を切り替え（退出不要）/ Switch your language (no need to leave)</label>
-        <select class="lang-select" id="langSwitchSelect" aria-label="あなたの言語を切り替え / Switch your language">
-          <option value="ja" selected>🇯🇵 日本語（Japanese）</option>
-          <option value="en">🇬🇧 English（英語）</option>
-          <option value="zh">🇨🇳 中文（中国語）</option>
-          <option value="ko">🇰🇷 한국어（韓国語）</option>
-          <option value="vi">🇻🇳 Tiếng Việt（ベトナム語）</option>
-          <option value="th">🇹🇭 ภาษาไทย（タイ語）</option>
-          <option value="it">🇮🇹 Italiano（イタリア語）</option>
-          <option value="fr">🇫🇷 Français（フランス語）</option>
-          <option value="es">🇪🇸 Español（スペイン語）</option>
-          <option value="de">🇩🇪 Deutsch（ドイツ語）</option>
-          <option value="ru">🇷🇺 Русский（ロシア語）</option>
-          <option value="pt">🇧🇷 Português（ポルトガル語）</option>
-          <option value="ar" dir="rtl" lang="ar">🇸🇦 العربية（アラビア語）</option>
-          <option value="fa" dir="rtl" lang="fa">🇮🇷 فارسی（ペルシア語）</option>
-          <option value="tr">🇹🇷 Türkçe（トルコ語）</option>
-          <option value="he" dir="rtl" lang="he">🇮🇱 עברית（ヘブライ語）</option>
-          <option value="hi">🇮🇳 हिन्दी（ヒンディー語）</option>
-          <option value="id">🇮🇩 Bahasa Indonesia（インドネシア語）</option>
-        </select>
       </div>
       <div class="btn-row">
         <button type="button" class="btn small" id="leaveBtn">退出 / Leave</button>
@@ -298,35 +301,50 @@
     <div class="stage" aria-live="polite">
       <p class="who" id="stageWho"></p>
       <p class="placeholder" id="stagePlaceholder">発言がここに表示されます。あなたの言語の文が大きく、相手の言語の文が小さく表示されます。<br>Messages appear here — text in your language is shown large, and the other language smaller.</p>
-      <p class="main-text hidden" id="stageMain"></p>
-      <p class="orig-text hidden" id="stageOrig"></p>
+      <p class="main-text hidden" id="stageMain" dir="auto"></p>
+      <p class="orig-text hidden" id="stageOrig" dir="auto"></p>
     </div>
 
     <div class="talk-zone">
       <button type="button" class="talk-btn" id="talkBtn" aria-label="押し続けて話す / Hold to talk">押し続けて<br>話す</button>
       <p class="hold-hint" id="holdHint">ボタンを押し続けている間だけ録音します。離すと送信されます<br>Hold the button to talk. Release to send.</p>
-      <p class="interim" id="interim" aria-live="polite"></p>
+      <p class="interim" id="interim" aria-live="polite" dir="auto"></p>
       <p class="status-line" id="talkStatus">ボタンを押し続けている間だけ録音します。離すと送信されます / Hold the button to talk. Release to send.</p>
+    </div>
+
+    <div class="card">
+      <h2>不動産の定型フレーズ / Real estate phrases</h2>
+      <p class="hint" style="margin-top:0">ボタンをタップすると説明文が表示されます。内容を確認して「送る」を押すと、相手の言語に翻訳されて相手の端末で読み上げられます。<br>
+      Tap a button to preview the explanation. Press “Send” and it is translated into your partner's language and read aloud on their device.</p>
+      <div class="phrase-grid" id="phraseGrid"></div>
+      <div class="phrase-preview hidden" id="phrasePreview" aria-live="polite">
+        <h3 id="phrasePreviewTitle"></h3>
+        <p id="phrasePreviewText" dir="auto"></p>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="phraseSendBtn">この文を送る / Send this</button>
+          <button type="button" class="btn" id="phraseCancelBtn">やめる / Cancel</button>
+        </div>
+      </div>
+      <p class="hint">定型文は一般的な説明です。金額・期間など個別の条件は、契約書面で確認してください。<br>
+      These are general explanations. Please confirm amounts, periods, and other specific terms in the contract documents.</p>
     </div>
 
     <div class="card">
       <h2>テキストで送る / Send as text</h2>
       <div class="text-row">
-        <input id="textInput" type="text" autocomplete="off" placeholder="ここに入力して送信 / Type here and send">
+        <input id="textInput" type="text" autocomplete="off" dir="auto" placeholder="ここに入力して送信 / Type here and send">
         <button type="button" class="btn primary" id="textSendBtn">送信 / Send</button>
       </div>
       <p class="hint">音声認識が使えないブラウザ（iPhoneのSafariなど）でも、こちらから参加できます。受け取る側の読み上げと字幕は動きます。</p>
     </div>
 
     <div class="card">
-      <h2>不動産定型フレーズ / Real-estate phrases</h2>
-      <p class="hint" style="margin-top:0">押すと相手の言語へ翻訳して送信します。Tap to translate into your partner's language and send.</p>
-      <div class="phrase-grid" id="phraseGrid"></div>
-    </div>
-
-    <div class="card">
-      <h2>会話ログ / Conversation log</h2>
-      <p><button type="button" class="btn small" id="logDownloadBtn">ログをテキスト保存 / Download log (.txt)</button></p>
+      <div class="log-head">
+        <h2>会話ログ / Conversation log</h2>
+        <button type="button" class="btn small" id="saveLogBtn" disabled>ログを保存 / Save log (.txt)</button>
+      </div>
+      <p class="log-save-status" id="logSaveStatus" aria-live="polite">発言があると保存できるようになります。ページを閉じる前に保存してください。保存はこの端末へのダウンロードで、サーバーには送られません。<br>
+      Saving becomes available once there are messages. Please save before closing this page. The file is downloaded to this device only.</p>
       <p class="empty" id="logEmpty">まだ発言がありません。</p>
       <ul class="log" id="logList"></ul>
     </div>
@@ -368,7 +386,7 @@
     </div>
   </section>
 
-  <p class="foot">ターン制Web翻訳通話 公開版（18言語対応） — P2P (WebRTC、シグナリングは公開MQTTリレー) ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br>版 / Version: 2026-12-26-18lang-v9</p>
+  <p class="foot">World Call — リアルタイム翻訳通話（32言語対応・不動産定型フレーズ・会話ログ保存付き） — P2P (WebRTC) ＋ 中継フォールバック（公開MQTTリレー） ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br><span id="appVersion"></span></p>
 </div>
 
 <script>
@@ -377,12 +395,14 @@
   var $ = function(id){ return document.getElementById(id); };
 
   /* ---------- state ---------- */
-  /* Supported languages (18). Internal codes:
-     ja/en/zh/ko/vi/th/it/fr/es/de/ru/pt/ar/fa/tr/he/hi/id.
+  /* Supported languages (32). Internal codes:
+     ja/en/zh-CN/zh-TW/ko/vi/th/it/fr/es/de/ru/pt/ar/fa/tr/he/hi/id/
+     ur/tl/my/km/ne/bn/uk/nl/pl/ms/sw/ta/te.
+     The legacy code "zh" (saved sessions / older partners) is normalized
+     to "zh-CN" everywhere via normalizeLang().
      speech = BCP-47 for speech recognition & TTS
      web    = code for MyMemory / Google web translation
-     device = code for Chrome on-device Translator API
-     rtl    = right-to-left script (Arabic / Persian / Hebrew) */
+     device = code for Chrome on-device Translator API */
   var LANGS = {
     ja: { name:"日本語", speech:"ja-JP", web:"ja", device:"ja",
           hold:"押し続けて<br>話す", recording:"録音中…<br>離すと送信",
@@ -392,10 +412,14 @@
           hold:"Hold<br>to talk", recording:"Recording…<br>Release to send",
           you:"You", partner:"Partner",
           test:"This is a test. Your partner's messages will be read in this voice." },
-    zh: { name:"中文", speech:"zh-CN", web:"zh-CN", device:"zh",
+    "zh-CN": { name:"简体中文", speech:"zh-CN", web:"zh-CN", device:"zh",
           hold:"按住<br>说话", recording:"录音中…<br>松开发送",
           you:"你", partner:"对方",
           test:"这是测试。对方的话会用这个声音朗读。" },
+    "zh-TW": { name:"繁體中文", speech:"zh-TW", web:"zh-TW", device:"zh",
+          hold:"按住<br>說話", recording:"錄音中…<br>放開送出",
+          you:"你", partner:"對方",
+          test:"這是測試。對方的話會用這個聲音朗讀。" },
     ko: { name:"한국어", speech:"ko-KR", web:"ko", device:"ko",
           hold:"누르고<br>말하기", recording:"녹음 중…<br>놓으면 전송",
           you:"나", partner:"상대방",
@@ -413,99 +437,224 @@
           you:"Tu", partner:"Interlocutore",
           test:"Questa è una prova. I messaggi del tuo interlocutore saranno letti con questa voce." },
     fr: { name:"Français", speech:"fr-FR", web:"fr", device:"fr",
-          hold:"Maintiens<br>pour parler", recording:"Enregistrement…<br>Relâche pour envoyer",
-          you:"Vous", partner:"Partenaire",
-          test:"Ceci est un test. Les messages de votre partenaire seront lus avec cette voix." },
+          hold:"Maintenir<br>pour parler", recording:"Enregistrement…<br>Relâcher pour envoyer",
+          you:"Vous", partner:"Interlocuteur",
+          test:"Ceci est un test. Les messages de votre interlocuteur seront lus avec cette voix." },
     es: { name:"Español", speech:"es-ES", web:"es", device:"es",
           hold:"Mantén<br>para hablar", recording:"Grabando…<br>Suelta para enviar",
           you:"Tú", partner:"Interlocutor",
           test:"Esto es una prueba. Los mensajes de tu interlocutor se leerán con esta voz." },
     de: { name:"Deutsch", speech:"de-DE", web:"de", device:"de",
           hold:"Halten<br>zum Sprechen", recording:"Aufnahme…<br>Loslassen zum Senden",
-          you:"Du", partner:"Gesprächspartner",
-          test:"Dies ist ein Test. Die Nachrichten deines Gesprächspartners werden mit dieser Stimme vorgelesen." },
+          you:"Du", partner:"Gegenüber",
+          test:"Dies ist ein Test. Die Nachrichten deines Gegenübers werden mit dieser Stimme vorgelesen." },
     ru: { name:"Русский", speech:"ru-RU", web:"ru", device:"ru",
-          hold:"Удерживайте<br>чтобы говорить", recording:"Запись…<br>Отпустите для отправки",
+          hold:"Удерживайте<br>и говорите", recording:"Запись…<br>Отпустите, чтобы отправить",
           you:"Вы", partner:"Собеседник",
-          test:"Это тест. Сообщения вашего собеседника будут озвучены этим голосом." },
+          test:"Это тест. Сообщения собеседника будут озвучены этим голосом." },
     pt: { name:"Português", speech:"pt-BR", web:"pt", device:"pt",
           hold:"Segure<br>para falar", recording:"Gravando…<br>Solte para enviar",
           you:"Você", partner:"Interlocutor",
           test:"Isto é um teste. As mensagens do seu interlocutor serão lidas com esta voz." },
-    ar: { name:"العربية", speech:"ar-SA", web:"ar", device:"ar", rtl:true,
+    ar: { name:"العربية", speech:"ar-SA", web:"ar", device:"ar",
           hold:"اضغط مطولاً<br>للتحدث", recording:"جارٍ التسجيل…<br>اترك للإرسال",
           you:"أنت", partner:"الطرف الآخر",
-          test:"هذا اختبار. ستُقرأ رسائل الطرف الآخر بهذا الصوت." },
-    fa: { name:"فارسی", speech:"fa-IR", web:"fa", device:"fa", rtl:true,
-          hold:"نگه دارید<br>تا صحبت کنید", recording:"در حال ضبط…<br>برای ارسال رها کنید",
+          test:"هذا اختبار. ستتم قراءة رسائل الطرف الآخر بهذا الصوت." },
+    fa: { name:"فارسی", speech:"fa-IR", web:"fa", device:"fa",
+          hold:"نگه دارید<br>و صحبت کنید", recording:"در حال ضبط…<br>رها کنید تا ارسال شود",
           you:"شما", partner:"طرف مقابل",
-          test:"این یک آزمایش است. پیام‌های طرف مقابل با این صدا خوانده می‌شود." },
+          test:"این یک آزمایش است. پیام‌های طرف مقابل با این صدا خوانده می‌شوند." },
     tr: { name:"Türkçe", speech:"tr-TR", web:"tr", device:"tr",
-          hold:"Konuşmak için<br>basılı tutun", recording:"Kaydediliyor…<br>Göndermek için bırakın",
-          you:"Siz", partner:"Karşı taraf",
-          test:"Bu bir testtir. Karşı tarafın mesajları bu sesle okunacaktır." },
-    he: { name:"עברית", speech:"he-IL", web:"he", device:"he", rtl:true,
-          hold:"החזיקו<br>כדי לדבר", recording:"מקליט…<br>שחררו כדי לשלוח",
-          you:"את/ה", partner:"הצד השני",
-          test:"זוהי בדיקה. ההודעות של הצד השני ייקראו בקול הזה." },
+          hold:"Basılı tut<br>ve konuş", recording:"Kaydediliyor…<br>Göndermek için bırak",
+          you:"Sen", partner:"Karşı taraf",
+          test:"Bu bir testtir. Karşı tarafın mesajları bu sesle okunacak." },
+    he: { name:"עברית", speech:"he-IL", web:"he", device:"he",
+          hold:"לחץ והחזק<br>כדי לדבר", recording:"מקליט…<br>שחרר כדי לשלוח",
+          you:"אני", partner:"הצד השני",
+          test:"זהו מבחן. הודעות הצד השני ייקראו בקול זה." },
     hi: { name:"हिन्दी", speech:"hi-IN", web:"hi", device:"hi",
-          hold:"दबाकर<br>बोलें", recording:"रिकॉर्ड हो रहा है…<br>भेजने के लिए छोड़ें",
-          you:"आप", partner:"साथी",
-          test:"यह एक परीक्षण है। आपके साथी के संदेश इस आवाज़ में पढ़े जाएंगे।" },
+          hold:"दबाकर रखें<br>और बोलें", recording:"रिकॉर्ड हो रहा है…<br>भेजने के लिए छोड़ें",
+          you:"आप", partner:"दूसरा व्यक्ति",
+          test:"यह एक परीक्षण है। दूसरे व्यक्ति के संदेश इस आवाज़ में पढ़े जाएंगे।" },
     id: { name:"Bahasa Indonesia", speech:"id-ID", web:"id", device:"id",
-          hold:"Tahan<br>untuk bicara", recording:"Merekam…<br>Lepas untuk kirim",
+          hold:"Tahan<br>untuk bicara", recording:"Merekam…<br>Lepaskan untuk mengirim",
           you:"Anda", partner:"Lawan bicara",
-          test:"Ini adalah tes. Pesan lawan bicara Anda akan dibacakan dengan suara ini." }
+          test:"Ini adalah tes. Pesan lawan bicara Anda akan dibacakan dengan suara ini." },
+    ur: { name:"اردو", speech:"ur-PK", web:"ur", device:"ur",
+          hold:"دبائے رکھیں<br>اور بولیں", recording:"ریکارڈنگ…<br>بھیجنے کے لیے چھوڑیں",
+          you:"آپ", partner:"دوسرا فریق",
+          test:"یہ ایک ٹیسٹ ہے۔ دوسرے فریق کے پیغامات اس آواز میں پڑھے جائیں گے۔" },
+    tl: { name:"Tagalog", speech:"fil-PH", web:"tl", device:"tl",
+          hold:"Hawakan at<br>magsalita", recording:"Nagre-record…<br>Bitawan para ipadala",
+          you:"Ikaw", partner:"Kausap",
+          test:"Ito ay isang pagsubok. Babasahin sa boses na ito ang mga mensahe ng kausap mo." },
+    my: { name:"မြန်မာ", speech:"my-MM", web:"my", device:"my",
+          hold:"ဖိထားပြီး<br>ပြောပါ", recording:"အသံသွင်းနေသည်…<br>ပို့ရန် လွှတ်ပါ",
+          you:"သင်", partner:"တစ်ဖက်လူ",
+          test:"ဒါက စမ်းသပ်မှုပါ။ တစ်ဖက်လူရဲ့ စကားတွေကို ဒီအသံနဲ့ ဖတ်ပြပါမယ်။" },
+    km: { name:"ខ្មែរ", speech:"km-KH", web:"km", device:"km",
+          hold:"សង្កត់ឱ្យជាប់<br>ហើយនិយាយ", recording:"កំពុងថត…<br>លែងដើម្បីផ្ញើ",
+          you:"អ្នក", partner:"ភាគីម្ខាងទៀត",
+          test:"នេះជាការសាកល្បង។ សាររបស់ភាគីម្ខាងទៀតនឹងត្រូវបានអានដោយសំឡេងនេះ។" },
+    ne: { name:"नेपाली", speech:"ne-NP", web:"ne", device:"ne",
+          hold:"थिचिराखेर<br>बोल्नुहोस्", recording:"रेकर्ड हुँदैछ…<br>पठाउन छोड्नुहोस्",
+          you:"तपाईं", partner:"अर्को व्यक्ति",
+          test:"यो परीक्षण हो। अर्को व्यक्तिका सन्देशहरू यो आवाजमा पढिनेछन्।" },
+    bn: { name:"বাংলা", speech:"bn-BD", web:"bn", device:"bn",
+          hold:"চেপে ধরে<br>বলুন", recording:"রেকর্ড হচ্ছে…<br>পাঠাতে ছেড়ে দিন",
+          you:"আপনি", partner:"অপর পক্ষ",
+          test:"এটি একটি পরীক্ষা। অপর পক্ষের বার্তা এই কণ্ঠে পড়া হবে।" },
+    uk: { name:"Українська", speech:"uk-UA", web:"uk", device:"uk",
+          hold:"Утримуйте<br>і говоріть", recording:"Запис…<br>Відпустіть, щоб надіслати",
+          you:"Ви", partner:"Співрозмовник",
+          test:"Це тест. Повідомлення співрозмовника будуть озвучені цим голосом." },
+    nl: { name:"Nederlands", speech:"nl-NL", web:"nl", device:"nl",
+          hold:"Houd ingedrukt<br>en spreek", recording:"Opname…<br>Laat los om te verzenden",
+          you:"Jij", partner:"Gesprekspartner",
+          test:"Dit is een test. De berichten van je gesprekspartner worden met deze stem voorgelezen." },
+    pl: { name:"Polski", speech:"pl-PL", web:"pl", device:"pl",
+          hold:"Przytrzymaj<br>i mów", recording:"Nagrywanie…<br>Puść, aby wysłać",
+          you:"Ty", partner:"Rozmówca",
+          test:"To jest test. Wiadomości rozmówcy będą odczytywane tym głosem." },
+    ms: { name:"Bahasa Melayu", speech:"ms-MY", web:"ms", device:"ms",
+          hold:"Tekan dan tahan<br>untuk bercakap", recording:"Merakam…<br>Lepaskan untuk hantar",
+          you:"Anda", partner:"Rakan perbualan",
+          test:"Ini ialah ujian. Mesej rakan perbualan anda akan dibacakan dengan suara ini." },
+    sw: { name:"Kiswahili", speech:"sw-KE", web:"sw", device:"sw",
+          hold:"Shikilia<br>na uongee", recording:"Inarekodi…<br>Achia ili kutuma",
+          you:"Wewe", partner:"Mwenzako",
+          test:"Hii ni jaribio. Ujumbe wa mwenzako utasomwa kwa sauti hii." },
+    ta: { name:"தமிழ்", speech:"ta-IN", web:"ta", device:"ta",
+          hold:"அழுத்திப் பிடித்து<br>பேசுங்கள்", recording:"பதிவு செய்கிறது…<br>அனுப்ப விடுங்கள்",
+          you:"நீங்கள்", partner:"மற்றவர்",
+          test:"இது ஒரு சோதனை. மற்றவரின் செய்திகள் இந்தக் குரலில் படிக்கப்படும்." },
+    te: { name:"తెలుగు", speech:"te-IN", web:"te", device:"te",
+          hold:"నొక్కి పట్టుకుని<br>మాట్లాడండి", recording:"రికార్డ్ అవుతోంది…<br>పంపడానికి వదలండి",
+          you:"మీరు", partner:"అవతలి వ్యక్తి",
+          test:"ఇది ఒక పరీక్ష. అవతలి వ్యక్తి సందేశాలు ఈ గొంతుతో చదవబడతాయి." }
   };
-  function langOf(code){ return LANGS[code] || LANGS.en; }
-  function isRtl(code){ return !!langOf(code).rtl; }
-  /* Set lang/dir on a text element so RTL scripts render correctly
-     without flipping the surrounding layout. */
-  function setTextDir(el, code){
-    if (!el) return;
-    el.setAttribute("lang", langOf(code).speech);
-    if (isRtl(code)) el.setAttribute("dir", "rtl");
-    else el.removeAttribute("dir");
-  }
-  /* TTS voice matching; Hebrew voices may use the legacy "iw" tag. */
-  function voiceMatchesLang(voiceLang, code){
-    if (!voiceLang) return false;
-    var v = voiceLang.toLowerCase();
-    if (v.indexOf(code) === 0) return true;
-    if (code === "he" && v.indexOf("iw") === 0) return true;
-    return false;
-  }
-  function updateLangDisplay(){
-    var mine = document.getElementById("myLangLabel");
-    var peer = document.getElementById("peerLangLabel");
-    if (mine){ mine.textContent = langOf(myLang).name; setTextDir(mine, myLang); }
-    if (peer){
-      peer.textContent = peerLangKnown ? langOf(peerLang).name : "未確認 / Unknown";
-      if (peerLangKnown) setTextDir(peer, peerLang); else peer.removeAttribute("dir");
+  /* Legacy sessions / older partners may still send "zh": treat as Simplified. */
+  function normalizeLang(code){ return code === "zh" ? "zh-CN" : code; }
+  function langOf(code){ return LANGS[normalizeLang(code)] || LANGS.en; }
+  var LANG_META = {
+    ja: { flag:"🇯🇵", recog:"音声認識", unknown:"未確定", waiting:"相手の参加待ち" },
+    en: { flag:"🇬🇧", recog:"Speech", unknown:"Unknown yet", waiting:"Waiting for partner" },
+    "zh-CN": { flag:"🇨🇳", recog:"语音识别", unknown:"尚未确定", waiting:"等待对方加入" },
+    "zh-TW": { flag:"🇹🇼", recog:"語音辨識", unknown:"尚未確定", waiting:"等待對方加入" },
+    ko: { flag:"🇰🇷", recog:"음성 인식", unknown:"아직 미정", waiting:"상대방 참여 대기 중" },
+    vi: { flag:"🇻🇳", recog:"Nhận dạng giọng nói", unknown:"Chưa xác định", waiting:"Đang chờ đối phương" },
+    th: { flag:"🇹🇭", recog:"รู้จำเสียงพูด", unknown:"ยังไม่ทราบ", waiting:"กำลังรอคู่สนทนา" },
+    it: { flag:"🇮🇹", recog:"Riconoscimento vocale", unknown:"Non ancora noto", waiting:"In attesa dell'interlocutore" },
+    fr: { flag:"🇫🇷", recog:"Reconnaissance vocale", unknown:"Pas encore connu", waiting:"En attente de l'interlocuteur" },
+    es: { flag:"🇪🇸", recog:"Reconocimiento de voz", unknown:"Aún no se sabe", waiting:"Esperando al interlocutor" },
+    de: { flag:"🇩🇪", recog:"Spracherkennung", unknown:"Noch unbekannt", waiting:"Warten auf das Gegenüber" },
+    ru: { flag:"🇷🇺", recog:"Распознавание речи", unknown:"Пока неизвестно", waiting:"Ожидание собеседника" },
+    pt: { flag:"🇧🇷", recog:"Reconhecimento de voz", unknown:"Ainda desconhecido", waiting:"Aguardando o interlocutor" },
+    ar: { flag:"🇸🇦", recog:"التعرف على الصوت", unknown:"غير معروف بعد", waiting:"بانتظار الطرف الآخر" },
+    fa: { flag:"🇮🇷", recog:"تشخیص گفتار", unknown:"هنوز مشخص نیست", waiting:"در انتظار طرف مقابل" },
+    tr: { flag:"🇹🇷", recog:"Konuşma tanıma", unknown:"Henüz bilinmiyor", waiting:"Karşı taraf bekleniyor" },
+    he: { flag:"🇮🇱", recog:"זיהוי דיבור", unknown:"עדיין לא ידוע", waiting:"ממתין לצד השני" },
+    hi: { flag:"🇮🇳", recog:"आवाज़ पहचान", unknown:"अभी ज्ञात नहीं", waiting:"दूसरे व्यक्ति की प्रतीक्षा" },
+    id: { flag:"🇮🇩", recog:"Pengenalan suara", unknown:"Belum diketahui", waiting:"Menunggu lawan bicara" },
+    ur: { flag:"🇵🇰", recog:"آواز کی شناخت", unknown:"نامعلوم", waiting:"دوسرے فریق کا انتظار" },
+    tl: { flag:"🇵🇭", recog:"Pagkilala sa boses", unknown:"Hindi pa alam", waiting:"Naghihintay sa kausap" },
+    my: { flag:"🇲🇲", recog:"အသံမှတ်သားခြင်း", unknown:"မသိသေးပါ", waiting:"တစ်ဖက်လူကို စောင့်နေသည်" },
+    km: { flag:"🇰🇭", recog:"ការស្គាល់សំឡេង", unknown:"មិនទាន់ដឹង", waiting:"កំពុងរង់ចាំភាគីម្ខាងទៀត" },
+    ne: { flag:"🇳🇵", recog:"आवाज पहिचान", unknown:"अझै थाहा छैन", waiting:"अर्को व्यक्तिको प्रतीक्षा" },
+    bn: { flag:"🇧🇩", recog:"কণ্ঠ শনাক্তকরণ", unknown:"এখনো জানা নেই", waiting:"অপর পক্ষের অপেক্ষা" },
+    uk: { flag:"🇺🇦", recog:"Розпізнавання мовлення", unknown:"Поки невідомо", waiting:"Очікування співрозмовника" },
+    nl: { flag:"🇳🇱", recog:"Spraakherkenning", unknown:"Nog onbekend", waiting:"Wachten op gesprekspartner" },
+    pl: { flag:"🇵🇱", recog:"Rozpoznawanie mowy", unknown:"Jeszcze nie wiadomo", waiting:"Oczekiwanie na rozmówcę" },
+    ms: { flag:"🇲🇾", recog:"Pengecaman suara", unknown:"Belum diketahui", waiting:"Menunggu rakan perbualan" },
+    sw: { flag:"🇰🇪", recog:"Utambuzi wa sauti", unknown:"Bado haijulikani", waiting:"Inasubiri mwenzako" },
+    ta: { flag:"🇮🇳", recog:"குரல் அங்கீகாரம்", unknown:"இன்னும் தெரியவில்லை", waiting:"மற்றவருக்காகக் காத்திருக்கிறது" },
+    te: { flag:"🇮🇳", recog:"వాయిస్ గుర్తింపు", unknown:"ఇంకా తెలియదు", waiting:"అవతలి వ్యక్తి కోసం వేచి ఉంది" }
+  };
+  function metaOf(code){ return LANG_META[normalizeLang(code)] || LANG_META.en; }
+  /* Japanese / English names shown next to the native name in the dropdowns,
+     so either side can recognize every option. */
+  var LANG_LABELS = {
+    ja:{ ja:"日本語", en:"Japanese" }, en:{ ja:"英語", en:"English" },
+    "zh-CN":{ ja:"中国語（簡体字）", en:"Chinese (Simplified)" },
+    "zh-TW":{ ja:"中国語（繁体字）", en:"Chinese (Traditional)" },
+    ko:{ ja:"韓国語", en:"Korean" },
+    vi:{ ja:"ベトナム語", en:"Vietnamese" }, th:{ ja:"タイ語", en:"Thai" },
+    it:{ ja:"イタリア語", en:"Italian" }, fr:{ ja:"フランス語", en:"French" },
+    es:{ ja:"スペイン語", en:"Spanish" }, de:{ ja:"ドイツ語", en:"German" },
+    ru:{ ja:"ロシア語", en:"Russian" }, pt:{ ja:"ポルトガル語", en:"Portuguese" },
+    ar:{ ja:"アラビア語", en:"Arabic" }, fa:{ ja:"ペルシア語", en:"Persian" },
+    tr:{ ja:"トルコ語", en:"Turkish" }, he:{ ja:"ヘブライ語", en:"Hebrew" },
+    hi:{ ja:"ヒンディー語", en:"Hindi" }, id:{ ja:"インドネシア語", en:"Indonesian" },
+    ur:{ ja:"ウルドゥー語", en:"Urdu" }, tl:{ ja:"タガログ語", en:"Tagalog" },
+    my:{ ja:"ミャンマー語", en:"Burmese" }, km:{ ja:"クメール語", en:"Khmer" },
+    ne:{ ja:"ネパール語", en:"Nepali" }, bn:{ ja:"ベンガル語", en:"Bengali" },
+    uk:{ ja:"ウクライナ語", en:"Ukrainian" }, nl:{ ja:"オランダ語", en:"Dutch" },
+    pl:{ ja:"ポーランド語", en:"Polish" }, ms:{ ja:"マレー語", en:"Malay" },
+    sw:{ ja:"スワヒリ語", en:"Swahili" }, ta:{ ja:"タミル語", en:"Tamil" },
+    te:{ ja:"テルグ語", en:"Telugu" }
+  };
+  /* Dropdown grouping (optgroup): the original six first so existing users
+     find their language immediately, then the added languages by region. */
+  var LANG_GROUPS = [
+    { ja:"よく使う言語", en:"Common", codes:["ja","en","zh-CN","zh-TW","ko","vi","th"] },
+    { ja:"ヨーロッパ", en:"Europe", codes:["it","fr","es","de","ru","pt","uk","nl","pl"] },
+    { ja:"中東", en:"Middle East", codes:["ar","fa","tr","he"] },
+    { ja:"アジア", en:"Asia", codes:["hi","id","ur","tl","my","km","ne","bn","ms","ta","te"] },
+    { ja:"アフリカ", en:"Africa", codes:["sw"] }
+  ];
+  /* Big always-visible language bar on the call screen: my language on the
+     left, the partner's on the right. The partner side shows "unknown"
+     until a hello/utterance actually confirms it, so a guessed default is
+     never mistaken for the partner's real language. */
+  function updateLangBar(){
+    var myName = $("myLangName");
+    if (!myName) return;
+    var mine = langOf(myLang), myMeta = metaOf(myLang);
+    $("myLangWho").textContent = mine.you;
+    myName.textContent = myMeta.flag + " " + mine.name;
+    $("myLangSub").textContent = myMeta.recog + ": " + mine.speech;
+    $("peerLangWho").textContent = mine.partner;
+    if (peerLangConfirmed && LANGS[normalizeLang(peerLang)]){
+      var peer = langOf(peerLang);
+      $("peerLangName").textContent = metaOf(peerLang).flag + " " + peer.name;
+      $("peerLangSub").textContent = myMeta.recog + ": " + peer.speech;
+      $("peerLangSide").classList.remove("unknown");
+    } else {
+      $("peerLangName").textContent = myMeta.unknown;
+      $("peerLangSub").textContent = myMeta.waiting;
+      $("peerLangSide").classList.add("unknown");
     }
-    ["roleSelect", "langSwitchSelect"].forEach(function(id){
-      var sel = document.getElementById(id);
-      if (!sel) return;
-      if (sel.value !== myLang) sel.value = myLang;
-      setTextDir(sel, myLang);
+    // Keep both language dropdowns in sync with the current language.
+    ["langSelectSetup","langSelectSwitch"].forEach(function(id){
+      var sel = $(id);
+      if (sel && sel.options.length && sel.value !== myLang) sel.value = myLang;
     });
   }
   var myLang = "ja";
   var peerLang = "en";   // learned from the partner's "hello" once connected
-  var peerLangKnown = false; // true once hello/utterance confirms peer language
+  var peerLangConfirmed = false; // true only after hello/utterance proves peerLang
   var roomCode = null;
   var conn = null, connected = false;   // conn wraps the WebRTC data channel: conn.send(obj)
   var mqttClient = null, pc = null, dc = null, sigTopic = null;
   var myPid = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  var pendingIce = [], remoteDescSet = false, joinTimer = null, joinTries = 0, amHost = false, lastOfferAt = 0;
+  var pendingIce = [], remoteDescSet = false, joinTimer = null, joinTries = 0, amHost = false;
   var recognition = null, recording = false, finalText = "";
   var holding = false, recognizing = false, restartTimer = null, suppressSend = false, holdError = null;
   var msgSeq = 0;
-  var seenMsgIds = {}, seenMsgOrder = []; // dedupe across P2P + MQTT fallback delivery
-  var pendingAcks = {}; // utterance id -> {msg, tries, timer} awaiting receiver ack
   var inRoom = false, intentionalLeave = false;
-  var wakeLock = null, wakeLockSupported = ("wakeLock" in navigator);
+  var wakeLock = null, wakeLockSupported = ("wakeLock" in navigator); // always on while in a room; no OFF toggle
   var reconnectTimer = null, reconnectAttempts = 0, isReconnecting = false, watchdogTimer = null, hadConnected = false;
+  /* Relay fallback state: utterances go over the direct channel when it is
+     open, and over the MQTT signaling relay when it is not — or when no
+     acknowledgement comes back (half-open channel). Per-message ids prevent
+     duplicates when both paths deliver. */
+  var relayConnected = false, peerPresent = false, lastPeerSeen = 0;
+  var seenUtteranceIds = new Set(), pendingAcks = {}, lastSentId = null;
+  var heartbeatTimer = null, disconnectGraceTimer = null, lastRenegotiatePromptAt = 0;
+  var lastOfferAt = 0, lastJoinFrom = null, lastOfferSdp = null, lastAnswerSdp = null;
+  var lastPresenceState = "waiting", lastStageMine = null;
+  var conversationLog = []; // chronological entries for the "Save log" download
+  var selectedPhraseIndex = -1, phraseSending = false;
   var SS_KEYS = { room: "twtc_room", role: "twtc_role", host: "twtc_host" };
 
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -660,9 +809,14 @@
      Priority: on-device -> Web (MyMemory, then Google) -> null.
      Callers treat null as "send / show the original text as-is" (safety valve). */
   async function translateText(text, src, tgt){
+    src = normalizeLang(src); tgt = normalizeLang(tgt);
     if (src === tgt) return text;
     if (!text || !String(text).trim()) return text;
-    var deviceOut = await translateViaDevice(text, src, tgt);
+    // Same on-device code but different variants (zh-CN <-> zh-TW): the
+    // on-device translator cannot convert scripts, so go straight to web.
+    var deviceOut = (langOf(src).device === langOf(tgt).device)
+      ? null
+      : await translateViaDevice(text, src, tgt);
     if (deviceOut && deviceOut.trim()){
       setTranslationRoute("device");
       return deviceOut;
@@ -684,7 +838,7 @@
   }
   function updateTalkButton(){
     var btn = $("talkBtn");
-    setTextDir(btn, myLang);
+    btn.setAttribute("dir", "auto");
     if (holding){
       btn.classList.add("recording");
       btn.innerHTML = recordingTalkLabel();
@@ -694,51 +848,123 @@
     }
   }
   function setRole(lang){
+    lang = normalizeLang(lang);
     if (!LANGS[lang]) lang = "ja";
+    document.documentElement.lang = langOf(lang).speech;
     myLang = lang;
     // Until the partner's hello tells us their language, guess Japanese
-    // (the host's usual language) unless we are the Japanese side.
-    if (!connected && !peerLangKnown) peerLang = (lang === "ja") ? "en" : "ja";
+    // (the host's usual language) unless we are the Japanese side. Once the
+    // partner's language is confirmed, switching our own language in-call
+    // must never overwrite it with a guess.
+    if (!peerLangConfirmed) peerLang = (lang === "ja") ? "en" : "ja";
     updateTalkButton();
-    updateLangDisplay();
-    setTextDir($("textInput"), lang);
-    setTextDir($("interim"), lang);
+    updateLangBar();
+    if (selectedPhraseIndex >= 0 && typeof updatePhrasePreview === "function") updatePhrasePreview();
     if (!holding) $("talkStatus").textContent = holdInstruction();
     populateVoices();
     if (typeof updateWakeLockUI === "function") updateWakeLockUI();
     if (inRoom) saveSession();
-    if (inRoom) sendData({ type:"hello", lang: myLang });
+    if (connected && conn) conn.send({ type:"hello", lang: myLang });
+    if (inRoom && relayConnected) sigSend({ kind:"hello", lang: myLang }, 1);
     checkTranslator();
   }
-  $("roleSelect").addEventListener("change", function(){ setRole(this.value); });
-  /* In-call language switch: no need to leave the room. setRole updates the
-     language display, talk button, TTS voice list and translation probe,
-     saves the session, and sends a hello so the partner learns the new
-     language. Speech recognition picks up myLang at the next hold, and
-     send/receive translation always uses the current myLang/peerLang. */
-  $("langSwitchSelect").addEventListener("change", function(){
-      var lang = this.value;
-      if (!LANGS[lang] || lang === myLang){ updateLangDisplay(); return; }
-      if (holding) stopRecording(true); // cancel any in-progress hold; do not send
-      setRole(lang);
-      if (inRoom) setPresence(peerLangKnown ? "connected" : "waiting");
-      $("talkStatus").textContent = (myLang === "ja")
-        ? "言語を切り替えました：" + langOf(myLang).name
-        : "Language switched: " + langOf(myLang).name;
-      setTimeout(function(){
-        if (!holding && !recognizing) $("talkStatus").textContent = holdInstruction();
-      }, 3000);
+  /* Language dropdowns (setup + in-call switch): one shared builder so the
+     two selects can never drift apart. Options show flag + native name +
+     Japanese/English names, grouped by region with <optgroup>. */
+  function buildLanguageSelects(){
+    ["langSelectSetup","langSelectSwitch"].forEach(function(id){
+      var sel = $(id);
+      if (!sel) return;
+      sel.innerHTML = "";
+      LANG_GROUPS.forEach(function(group){
+        var og = document.createElement("optgroup");
+        og.label = group.ja + " / " + group.en;
+        group.codes.forEach(function(code){
+          var opt = document.createElement("option");
+          opt.value = code;
+          opt.textContent = metaOf(code).flag + " " + langOf(code).name +
+            "（" + LANG_LABELS[code].ja + " / " + LANG_LABELS[code].en + "）";
+          og.appendChild(opt);
+        });
+        sel.appendChild(og);
+      });
+      sel.value = myLang;
+    });
+  }
+  $("langSelectSetup").addEventListener("change", function(){
+    setRole(this.value);
   });
 
-  /* ---------- P2P: WebRTC data channel, signaled over a public MQTT relay ----------
-     Utterances prefer the WebRTC data channel. When it is not open (NAT /
-     network conditions can prevent or drop it), the same message is carried
-     by the MQTT relay instead, so a flaky P2P link no longer loses speech.
-     Every message carries a unique id and receivers process each id once. */
+  /* ---------- in-call language switching (no need to leave) ----------
+     Tapping your own side of the language bar opens a 32-language dropdown.
+     Picking a language reuses setRole(), which updates the language bar,
+     the talk button, the TTS voice list and the saved session, and sends a
+     "hello" with the new language over the direct channel and/or the relay
+     so the partner's display updates immediately. If neither path is up
+     right now, the 10s heartbeat hello (and the hello sent on reconnect /
+     channel open) carries the new language as soon as a path returns. */
+  function setLangSwitchOpen(open){
+    $("langSwitchPanel").classList.toggle("hidden", !open);
+    $("myLangBtn").setAttribute("aria-expanded", open ? "true" : "false");
+    $("langChangeHint").textContent = open ? "閉じる / Close ▴" : "変更 / Change ▾";
+  }
+  function switchLanguageInCall(lang){
+    lang = normalizeLang(lang);
+    if (!LANGS[lang] || !inRoom) return;
+    if (lang === myLang){ setLangSwitchOpen(false); return; }
+    if (holding){
+      // Recognition is running in the current language; switching mid-hold
+      // would mix languages in one utterance. Keep the panel open so the
+      // user can pick again right after releasing the talk button.
+      $("talkStatus").textContent = (myLang === "ja")
+        ? "録音中は言語を切り替えられません。ボタンを離して送信してから切り替えてください。"
+        : "You cannot switch language while recording. Release the button to send, then switch.";
+      updateLangBar(); // revert the dropdown to the language still in use
+      return;
+    }
+    setRole(lang); // updates UI + sends hello to the partner (direct and/or relay)
+    setLangSwitchOpen(false);
+    // Refresh the labels that are worded in my language.
+    setPresence(lastPresenceState);
+    if (!$("reconnectStatus").classList.contains("hidden")){
+      showReconnectStatus(true, Math.max(1, reconnectAttempts));
+    }
+    if (lastStageMine !== null && !$("stageMain").classList.contains("hidden")){
+      $("stageWho").textContent = lastStageMine ? langOf(myLang).you : langOf(myLang).partner;
+    }
+    var notified = connected || relayConnected;
+    if (myLang === "ja"){
+      $("talkStatus").textContent = notified
+        ? "言語を「" + langOf(myLang).name + "」に切り替えました。相手にも通知しました。"
+        : "言語を「" + langOf(myLang).name + "」に切り替えました。再接続したときに相手へ通知されます。";
+    } else {
+      $("talkStatus").textContent = notified
+        ? "Language switched to " + langOf(myLang).name + ". Your partner has been notified."
+        : "Language switched to " + langOf(myLang).name + ". Your partner will be notified when the connection returns.";
+    }
+    $("myLangBtn").focus();
+  }
+  $("myLangBtn").addEventListener("click", function(){
+    setLangSwitchOpen($("langSwitchPanel").classList.contains("hidden"));
+  });
+  $("langSelectSwitch").addEventListener("change", function(){
+    switchLanguageInCall(this.value);
+  });
+  $("langSwitchPanel").addEventListener("keydown", function(e){
+    if (e.key === "Escape"){ setLangSwitchOpen(false); $("myLangBtn").focus(); }
+  });
+
+  /* ---------- P2P + relay fallback ----------
+     WebRTC data channel, signaled over a public MQTT relay. Utterances use
+     the data channel when it is open and the MQTT relay when it is not (or
+     when no acknowledgement returns), with per-message ids for
+     de-duplication — so a message still arrives when the direct connection
+     cannot be established, is half-open, or keeps dropping. */
   var MQTT_URL = "wss://broker.emqx.io:8084/mqtt";
   var ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
   function setP2P(cls, text){ setChip("dotP2P","chipP2P", cls, text); }
   function setPresence(state){
+    lastPresenceState = state;
     var dot = $("peerDot"), label = $("peerLabel");
     if (state === "connected"){
       dot.className = "dot ok";
@@ -776,7 +1002,10 @@
       var code = sessionStorage.getItem(SS_KEYS.room);
       var role = sessionStorage.getItem(SS_KEYS.role);
       var host = sessionStorage.getItem(SS_KEYS.host);
-      if (code && /^\d{6}$/.test(code)) return { code: code, role: (LANGS[role] ? role : "ja"), host: host === "1" };
+      if (code && /^\d{6}$/.test(code)){
+        role = normalizeLang(role); // legacy "zh" sessions restore as zh-CN
+        return { code: code, role: (LANGS[role] ? role : "ja"), host: host === "1" };
+      }
     }catch(e){}
     return null;
   }
@@ -807,7 +1036,12 @@
       wakeLock.addEventListener("release", function(){
         wakeLock = null;
         updateWakeLockUI();
-        // Browser releases the lock when the tab is hidden; re-acquire on return via visibilitychange.
+        // Always on while in a room: if the browser released it while the
+        // page is still visible, take it again. When hidden, visibilitychange
+        // re-acquires on return; after leaving, inRoom is false so it stays off.
+        if (inRoom && document.visibilityState === "visible"){
+          setTimeout(requestWakeLock, 1000);
+        }
       });
     }catch(e){
       wakeLock = null;
@@ -824,9 +1058,15 @@
     if (!el) return;
     if (show){
       el.classList.remove("hidden");
-      el.textContent = (myLang === "ja")
-        ? "接続が切れました。再接続中…（試行 " + attempt + " 回目）画面を開いたままお待ちください。"
-        : "Connection lost. Reconnecting… (attempt " + attempt + ") Please keep this page open.";
+      if (relayConnected && peerPresent){
+        el.textContent = (myLang === "ja")
+          ? "直接接続は切れていますが、中継経由で発言は届きます。直接接続の再試行中…（試行 " + attempt + " 回目）そのまま話して大丈夫です。"
+          : "The direct connection is down, but messages still arrive via the relay. Retrying the direct connection… (attempt " + attempt + ") You can keep talking.";
+      } else {
+        el.textContent = (myLang === "ja")
+          ? "接続が切れました。再接続中…（試行 " + attempt + " 回目）画面を開いたままお待ちください。切れている間に送った発言は、つながり次第自動で届きます。"
+          : "Connection lost. Reconnecting… (attempt " + attempt + ") Please keep this page open. Messages sent while disconnected will be delivered automatically once reconnected.";
+      }
     } else {
       el.classList.add("hidden");
       el.textContent = "";
@@ -834,10 +1074,33 @@
   }
   function closeConnectionQuietly(){
     if (joinTimer){ clearInterval(joinTimer); joinTimer = null; }
-    try{ if (dc) dc.close(); }catch(e){}
-    try{ if (pc) pc.close(); }catch(e){}
-    try{ if (mqttClient) mqttClient.end(true); }catch(e){}
-    dc = null; pc = null; mqttClient = null; conn = null; connected = false;
+    if (disconnectGraceTimer){ clearTimeout(disconnectGraceTimer); disconnectGraceTimer = null; }
+    // Null the globals first so stale handlers from the old objects are ignored.
+    var oldDc = dc, oldPc = pc, oldMqtt = mqttClient;
+    dc = null; pc = null; mqttClient = null; conn = null; connected = false; relayConnected = false;
+    try{ if (oldDc) oldDc.close(); }catch(e){}
+    try{ if (oldPc) oldPc.close(); }catch(e){}
+    try{ if (oldMqtt) oldMqtt.end(true); }catch(e){}
+  }
+  /* Tear down only the direct connection, keeping the MQTT relay alive so
+     presence and the utterance fallback keep working while we renegotiate. */
+  function closeDirectOnly(){
+    if (disconnectGraceTimer){ clearTimeout(disconnectGraceTimer); disconnectGraceTimer = null; }
+    var oldDc = dc, oldPc = pc;
+    dc = null; pc = null; conn = null; connected = false;
+    try{ if (oldDc) oldDc.close(); }catch(e){}
+    try{ if (oldPc) oldPc.close(); }catch(e){}
+  }
+  function renegotiateP2P(){
+    closeDirectOnly();
+    if (!relayConnected) return;
+    sigSend({ kind:"hello", lang: myLang }, 1);
+    if (amHost){
+      // Ask the guest to request a fresh offer.
+      sigSend({ kind:"rejoin-request" });
+    } else {
+      startJoinRetry();
+    }
   }
   function scheduleReconnect(reason){
     if (!inRoom || intentionalLeave || !roomCode) return;
@@ -845,46 +1108,81 @@
     if (reconnectTimer) return;
     isReconnecting = true;
     reconnectAttempts++;
-    setPresence("reconnecting");
-    setP2P("wait", "P2P接続 / Connection: 再接続中…");
+    if (!peerPresent) setPresence("reconnecting");
+    setP2P("wait", (relayConnected && peerPresent)
+      ? "接続 / Connection: 中継経由（発言は届きます）"
+      : "接続 / Connection: 再接続中…");
     showReconnectStatus(true, reconnectAttempts);
-    var delay = Math.min(1000 + reconnectAttempts * 2000, 10000);
+    var delay = Math.min(1500 + reconnectAttempts * 1500, 12000);
     reconnectTimer = setTimeout(function(){
       reconnectTimer = null;
-      if (!inRoom || intentionalLeave || connected) { isReconnecting = false; showReconnectStatus(false); return; }
-      // Retry the P2P link without dropping the MQTT relay: the relay is
-      // also the message fallback, so it must stay up while P2P retries.
-      if (mqttClient && mqttClient.connected){
-        try{ if (dc) dc.close(); }catch(e){}
-        try{ if (pc) pc.close(); }catch(e){}
-        dc = null; pc = null; conn = null; connected = false;
-        if (!amHost){
-          sigSend({ kind:"join" });
-          if (joinTimer) clearInterval(joinTimer);
-          joinTimer = setInterval(function(){
-            if (connected || !inRoom || intentionalLeave){ clearInterval(joinTimer); joinTimer = null; return; }
-            sigSend({ kind:"join" });
-          }, 2500);
-        } else {
-          sendData({ type:"hello", lang: myLang });
-        }
-      } else {
-        closeConnectionQuietly();
-        startSignaling(roomCode, amHost);
-      }
-      // If that attempt also fails to connect, the watchdog / channel-close handlers will schedule again.
-      // (A guest with an active join-retry is already retrying — don't tear it down.)
-      setTimeout(function(){
-        if (inRoom && !intentionalLeave && !connected && !joinTimer) scheduleReconnect("retry");
-      }, 30000);
+      attemptReconnect();
     }, delay);
+  }
+  function attemptReconnect(){
+    if (!inRoom || intentionalLeave || connected){
+      isReconnecting = false; showReconnectStatus(false); return;
+    }
+    if (mqttClient && relayConnected){
+      // Relay is healthy: only renegotiate the direct connection.
+      // (Previously this tore down MQTT too, which made presence flap and
+      // killed the only working path.)
+      renegotiateP2P();
+    } else if (mqttClient && reconnectAttempts < 4){
+      // Let mqtt.js reconnect itself first.
+      try{ if (typeof mqttClient.reconnect === "function") mqttClient.reconnect(); }catch(e){}
+    } else {
+      // Relay itself is stuck: full restart of signaling (no "bye" — the
+      // partner should keep waiting for us, and hello re-establishes presence).
+      peerPresent = false;
+      setPresence("reconnecting");
+      closeConnectionQuietly();
+      startSignaling(roomCode, amHost);
+    }
+    // Check again later if the direct connection still is not back.
+    // Utterances keep flowing via the relay in the meantime.
+    reconnectTimer = setTimeout(function(){
+      reconnectTimer = null;
+      if (inRoom && !intentionalLeave && !connected) scheduleReconnect("retry");
+    }, 20000);
+  }
+  /* Guest: ask the host for an offer, retrying until the channel opens.
+     If the partner is present via the relay, keep retrying slowly in the
+     background (the relay carries utterances meanwhile) instead of giving up. */
+  function startJoinRetry(){
+    if (amHost || !inRoom || connected) return;
+    sigSend({ kind:"join" });
+    joinTries = 1;
+    if (joinTimer) clearInterval(joinTimer);
+    joinTimer = setInterval(function(){
+      if (connected || !inRoom || intentionalLeave){
+        clearInterval(joinTimer); joinTimer = null; return;
+      }
+      joinTries++;
+      if (!peerPresent && joinTries >= 10 && !isReconnecting){
+        clearInterval(joinTimer); joinTimer = null;
+        setP2P("ng", "接続 / Connection: ルームが見つかりません");
+        showBanner((myLang === "ja")
+          ? "そのコードのルームが見つかりませんでした。コードを確認するか、相手にルームを作ってもらってから参加してください。"
+          : "No room found for that code. Check the code, or ask your partner to create the room first, then join.");
+        return;
+      }
+      // Slow down once we know the partner is there via the relay (or while
+      // reconnecting): the host de-duplicates joins, but there is no need to
+      // ask every few seconds forever.
+      if (joinTries > 12 && (joinTries % 4 !== 0)) return;
+      sigSend({ kind:"join" });
+    }, 3000);
   }
   function onConnectedRestored(){
     var wasReconnecting = isReconnecting;
     isReconnecting = false; reconnectAttempts = 0;
     if (reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (disconnectGraceTimer){ clearTimeout(disconnectGraceTimer); disconnectGraceTimer = null; }
     showReconnectStatus(false);
     setPresence("connected");
+    setP2P("ok", "接続 / Connection: 直接接続中");
+    flushPendingUtterances();
     if (wasReconnecting){
       showBanner((myLang === "ja") ? "再接続しました。" : "Reconnected.");
     }
@@ -893,11 +1191,12 @@
     if (document.visibilityState === "visible"){
       if (inRoom){
         requestWakeLock();
-        if (!connected && hadConnected){
-          // Tab was frozen while hidden (e.g. screen slept): try to revive the relay, else rejoin.
+        if (!connected && (hadConnected || peerPresent)){
+          // Tab was frozen while hidden (e.g. screen slept): revive the relay if needed.
           if (mqttClient && typeof mqttClient.reconnect === "function" && !mqttClient.connected){
             try{ mqttClient.reconnect(); }catch(e){}
           }
+          if (relayConnected) sigSend({ kind:"hello", lang: myLang }, 1);
           scheduleReconnect("visible");
         }
       }
@@ -912,111 +1211,229 @@
   function enterCall(code){
     roomCode = code;
     inRoom = true; intentionalLeave = false;
+    peerLangConfirmed = false;
+    updateLangBar();
     $("roomCodeLabel").textContent = code;
     $("setupView").classList.add("hidden");
     $("callView").classList.remove("hidden");
-    updateLangDisplay();
+    $("langBar").classList.remove("hidden");
     setPresence(isReconnecting ? "reconnecting" : "waiting");
     saveSession();
     updateWakeLockUI();
     requestWakeLock();
+    // Presence heartbeat over the relay: keeps "partner is here" and the
+    // partner's language known even when the direct connection is down.
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(function(){
+      if (inRoom && relayConnected) sigSend({ kind:"hello", lang: myLang }, 1);
+    }, 10000);
     if (watchdogTimer) clearInterval(watchdogTimer);
     watchdogTimer = setInterval(function(){
-      if (inRoom && !intentionalLeave && hadConnected && !connected && !reconnectTimer && !joinTimer) scheduleReconnect("watchdog");
+      if (inRoom && !wakeLock) requestWakeLock();
+      if (inRoom && !intentionalLeave && (hadConnected || peerPresent) && !connected && !reconnectTimer) scheduleReconnect("watchdog");
     }, 15000);
     window.scrollTo(0,0);
   }
-  function sigSend(obj){
+  function sigSend(obj, qos){
     if (!mqttClient || !sigTopic) return false;
     obj.from = myPid;
-    try{ mqttClient.publish(sigTopic, JSON.stringify(obj)); return true; }catch(e){ return false; }
+    try{
+      mqttClient.publish(sigTopic, JSON.stringify(obj), { qos: qos || 0 });
+      return true;
+    }catch(e){ return false; }
   }
-  function p2pOpen(){ return !!(dc && dc.readyState === "open"); }
-  function relayReady(){ return !!(mqttClient && sigTopic); }
-  /* Send one app message (hello / utterance). P2P data channel first;
-     MQTT relay fallback when the channel is not open. Returns the route
-     used: "p2p", "relay", or null when neither path is available. */
-  function sendData(obj, forceRelay){
-    if (!obj.id) obj.id = myPid + "-" + Date.now() + "-" + (++msgSeq);
-    if (!forceRelay && p2pOpen()){
-      try{ dc.send(JSON.stringify(obj)); return "p2p"; }catch(e){ /* fall through to relay */ }
+  /* ---------- utterance delivery: direct channel, relay fallback, ack + resend ---------- */
+  function deliverUtterance(msg, forceRelay){
+    var viaDirect = false, viaRelay = false;
+    if (connected && dc && dc.readyState === "open"){
+      try{ dc.send(JSON.stringify(msg)); viaDirect = true; }catch(e){}
     }
-    if (relayReady() && sigSend({ kind:"data", data: obj })) return "relay";
+    // Relay is the fallback: use it when the direct channel is not open, or
+    // when resending after a missing acknowledgement (half-open channel).
+    if ((!viaDirect || forceRelay) && relayConnected && mqttClient){
+      viaRelay = sigSend({ kind:"utterance", data: msg }, 1);
+    }
+    if (viaDirect && viaRelay) return "both";
+    if (viaDirect) return "direct";
+    if (viaRelay) return "relay";
     return null;
   }
-  /* Delivery confirmation: resend via MQTT relay every 4s (max 12 tries)
-     until the receiver acks the utterance id. */
-  function trackAck(msg){
-    if (!msg || !msg.id) return;
-    var entry = { msg: msg, tries: 0, timer: null };
-    pendingAcks[msg.id] = entry;
-    entry.timer = setInterval(function(){
-      if (!pendingAcks[msg.id]){ clearInterval(entry.timer); return; }
-      entry.tries++;
-      if (entry.tries > 12){
-        clearInterval(entry.timer); delete pendingAcks[msg.id];
-        $("talkStatus").textContent = (myLang === "ja")
-          ? "相手への到達を確認できませんでした。接続表示をご確認ください。"
-          : "Could not confirm delivery. Please check the connection status.";
+  function flushPendingUtterances(forceRelay){
+    Object.keys(pendingAcks).forEach(function(id){
+      deliverUtterance(pendingAcks[id].msg, forceRelay);
+    });
+  }
+  function queuePendingAck(msg){
+    pendingAcks[msg.id] = { msg: msg, tries: 0, timer: null };
+    scheduleAckRetry(msg.id);
+  }
+  function scheduleAckRetry(id){
+    var entry = pendingAcks[id];
+    if (!entry) return;
+    entry.timer = setTimeout(function(){
+      var e2 = pendingAcks[id];
+      if (!e2 || !inRoom) return;
+      e2.tries++;
+      if (e2.tries > 12){
+        delete pendingAcks[id];
+        showBanner((myLang === "ja")
+          ? "発言が届いたか確認できませんでした。相手の画面でこのページを再読み込み（最新版に更新）してもらってから、もう一度送ってください。"
+          : "Could not confirm delivery. Please ask your partner to reload this page (to get the latest version), then send again.");
+        $("talkStatus").textContent = (myLang === "ja") ? "届いたか確認できませんでした。" : "Delivery could not be confirmed.";
         return;
       }
-      sendData(entry.msg, true);
+      // No acknowledgement yet: resend, forcing the relay path as well.
+      // The receiver de-duplicates by id, so resending can never show the
+      // message twice.
+      deliverUtterance(e2.msg, true);
+      scheduleAckRetry(id);
     }, 4000);
   }
-  function onAck(ackId){
-    var entry = pendingAcks[ackId];
+  function handleAck(id){
+    var entry = pendingAcks[id];
     if (!entry) return;
-    clearInterval(entry.timer); delete pendingAcks[ackId];
-    $("talkStatus").textContent = (myLang === "ja") ? "届きました。" : "Delivered.";
-    setTimeout(function(){
-      if (!holding && !recognizing) $("talkStatus").textContent = holdInstruction();
-    }, 3000);
+    if (entry.timer) clearTimeout(entry.timer);
+    delete pendingAcks[id];
+    if (id === lastSentId && !holding){
+      $("talkStatus").textContent = (myLang === "ja") ? "相手に届きました。" : "Delivered to your partner.";
+    }
+  }
+  function sendAck(id){
+    if (!id) return;
+    if (relayConnected) sigSend({ kind:"ack", id: id }, 1);
+    if (connected && dc && dc.readyState === "open"){
+      try{ dc.send(JSON.stringify({ type:"ack", id: id })); }catch(e){}
+    }
+  }
+  function rememberUtteranceId(id){
+    if (!id) return false;
+    if (seenUtteranceIds.has(id)) return true;
+    seenUtteranceIds.add(id);
+    if (seenUtteranceIds.size > 500){
+      // Drop the oldest ids to bound memory.
+      var it = seenUtteranceIds.values();
+      for (var i = 0; i < 100; i++){ var n = it.next(); if (n.done) break; seenUtteranceIds.delete(n.value); }
+    }
+    return false;
+  }
+  /* Partner presence/language learned via relay hello or data-channel hello. */
+  function handleHello(lang){
+    if (!inRoom) return;
+    lang = normalizeLang(lang);
+    if (LANGS[lang]){ peerLang = lang; peerLangConfirmed = true; }
+    updateLangBar();
+    var wasPresent = peerPresent;
+    peerPresent = true;
+    lastPeerSeen = Date.now();
+    setPresence("connected");
+    // First time we see the partner: answer with our own hello so they learn
+    // our presence/language immediately instead of waiting for the heartbeat
+    // (our initial hello may have been sent before they subscribed).
+    if (!wasPresent && relayConnected) sigSend({ kind:"hello", lang: myLang }, 1);
+    if (!connected && inRoom){
+      setP2P("ok", "接続 / Connection: 中継経由（発言は届きます）");
+      if (isReconnecting) showReconnectStatus(true, Math.max(1, reconnectAttempts));
+    }
+    // Anything queued while the partner was unreachable can go out now,
+    // via the relay that just proved the partner is reachable.
+    flushPendingUtterances(true);
+    // Nudge direct-connection (re)negotiation, throttled so the 10s
+    // heartbeat cannot spam offers.
+    if (inRoom && !connected && relayConnected){
+      var now = Date.now();
+      if (now - lastRenegotiatePromptAt >= 10000){
+        lastRenegotiatePromptAt = now;
+        if (amHost){
+          if (!pc || pc.connectionState === "failed" || pc.connectionState === "closed"){
+            sigSend({ kind:"rejoin-request" });
+          }
+        } else if (!joinTimer){
+          startJoinRetry();
+        } else if (!wasPresent){
+          sigSend({ kind:"join" });
+        }
+      }
+    }
   }
   function makePC(){
     var p = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     remoteDescSet = false; pendingIce = [];
     p.onicecandidate = function(ev){
+      if (pc !== p) return; // stale peer connection
       if (ev.candidate) sigSend({ kind:"ice", candidate: ev.candidate.toJSON() });
     };
     p.onconnectionstatechange = function(){
-      if (!pc) return;
-      if (pc.connectionState === "failed"){
-        connected = false; conn = null;
-        if (inRoom && !intentionalLeave){
-          setP2P("wait", "P2P接続 / Connection: 直接接続不可（リレーで送受信中）");
-          scheduleReconnect("ice-failed");
-        } else {
-          setP2P("ng", "P2P接続 / Connection: 失敗");
-          showBanner((myLang === "ja")
-            ? "P2P接続に失敗しました。ネットワーク環境によっては直接接続できないことがあります。退出して入り直すか、別の回線でお試しください。"
-            : "The P2P connection failed. Some networks block direct connections. Try leaving and rejoining, or a different network.");
+      if (pc !== p) return; // stale peer connection must not disturb the current one
+      var state = p.connectionState;
+      if (state === "connected" || state === "completed"){
+        if (disconnectGraceTimer){ clearTimeout(disconnectGraceTimer); disconnectGraceTimer = null; }
+        if (connected){ setP2P("ok", "接続 / Connection: 直接接続中"); setPresence("connected"); }
+      } else if (state === "disconnected"){
+        // ICE "disconnected" is often transient (network switch, brief
+        // radio loss) and recovers on its own. Tearing everything down
+        // immediately is what made the connection flap in and out, so give
+        // it a grace period. Utterances keep flowing via the relay meanwhile.
+        if (connected){
+          setP2P("wait", "接続 / Connection: 不安定（中継で発言は届きます）");
+          if (disconnectGraceTimer) clearTimeout(disconnectGraceTimer);
+          disconnectGraceTimer = setTimeout(function(){
+            disconnectGraceTimer = null;
+            if (pc === p && (p.connectionState === "disconnected" || p.connectionState === "failed")){
+              connected = false; conn = null;
+              scheduleReconnect("ice-disconnected");
+            }
+          }, 8000);
         }
-      }
-      if (pc.connectionState === "disconnected" || pc.connectionState === "closed"){
-        if (connected){ connected = false; conn = null; scheduleReconnect("ice-disconnected"); }
+      } else if (state === "failed"){
+        if (disconnectGraceTimer){ clearTimeout(disconnectGraceTimer); disconnectGraceTimer = null; }
+        var wasConnected = connected; connected = false; conn = null;
+        if (inRoom && !intentionalLeave){
+          if (peerPresent || hadConnected || wasConnected){
+            // Relay fallback carries utterances; renegotiate in background.
+            scheduleReconnect("ice-failed");
+          } else {
+            setP2P("ng", "接続 / Connection: 直接接続に失敗");
+            showBanner((myLang === "ja")
+              ? "直接接続に失敗しました。相手が参加すれば、中継経由で発言は届きます。そのままお待ちください。"
+              : "The direct connection failed. Once your partner is in the room, messages will still arrive via the relay. Please stay on this page.");
+            scheduleReconnect("ice-failed-early");
+          }
+        }
+      } else if (state === "closed"){
+        if (connected){ connected = false; conn = null; scheduleReconnect("ice-closed"); }
       }
     };
     return p;
   }
   function wireChannel(channel){
     dc = channel;
-    dc.onopen = function(){
+    channel.onopen = function(){
+      if (dc !== channel) return; // stale channel
       if (joinTimer){ clearInterval(joinTimer); joinTimer = null; }
       connected = true; hadConnected = true;
-      conn = { send: sendData };
-      setP2P("ok", "P2P接続 / Connection: 接続中");
+      peerPresent = true; lastPeerSeen = Date.now();
+      conn = { send: function(obj){ try{ channel.send(JSON.stringify(obj)); }catch(e){} } };
       onConnectedRestored();
       requestWakeLock();
-      sendData({ type:"hello", lang: myLang });
+      conn.send({ type:"hello", lang: myLang });
+      if (relayConnected) sigSend({ kind:"hello", lang: myLang }, 1);
     };
-    dc.onmessage = function(ev){
+    channel.onmessage = function(ev){
+      if (dc !== channel) return;
       var data = null;
       try{ data = JSON.parse(ev.data); }catch(e){ return; }
       handleData(data);
     };
-    dc.onclose = function(){
-      if (connected){ connected = false; conn = null; scheduleReconnect("channel-closed"); }
-      else if (inRoom && !intentionalLeave && isReconnecting){ setPresence("reconnecting"); }
+    channel.onclose = function(){
+      if (dc !== channel) return; // we replaced/closed it ourselves
+      if (connected){
+        connected = false; conn = null;
+        // Presence stays if the partner is still reachable via the relay.
+        if (!peerPresent) setPresence("reconnecting");
+        scheduleReconnect("channel-closed");
+      } else if (inRoom && !intentionalLeave && isReconnecting && !peerPresent){
+        setPresence("reconnecting");
+      }
     };
   }
   function flushIce(){
@@ -1024,42 +1441,81 @@
     pendingIce = [];
   }
   async function onSignal(msg){
-    if (!msg || msg.from === myPid) return;
+    if (!msg || msg.from === myPid || !inRoom) return;
     try{
-      if (msg.kind === "join" && amHost){
-        // Guest is asking to connect: (re)create a peer connection and offer.
+      if (msg.kind === "hello"){
+        handleHello(msg.lang);
+      } else if (msg.kind === "utterance"){
+        // Relay fallback delivery (de-duplicated by id in handleData).
+        handleData(msg.data);
+      } else if (msg.kind === "ack"){
+        handleAck(msg.id);
+      } else if (msg.kind === "rejoin-request" && !amHost){
+        if (inRoom && !connected){
+          sigSend({ kind:"join" });
+          if (!joinTimer) startJoinRetry();
+        }
+      } else if (msg.kind === "join" && amHost){
+        // Guest is asking to connect. Do NOT recreate the peer connection on
+        // every repeated join: the guest retries every few seconds, and
+        // recreating each time killed ICE negotiation before it could finish
+        // (the in-and-out flapping). Only (re)offer when there is no live
+        // attempt, the attempt failed/closed, the guest is a new instance
+        // (page reload), or the previous offer is old enough to be stale.
         if (pc && dc && dc.readyState === "open") return;
-        // Guest retries join every few seconds; don't restart ICE each time.
-        if (pc && pc.connectionState !== "failed" && pc.connectionState !== "closed" &&
-            Date.now() - lastOfferAt < 10000) return;
+        var pcState = pc ? pc.connectionState : null;
+        var attemptLive = pc && pcState !== "failed" && pcState !== "closed";
+        if (attemptLive && msg.from === lastJoinFrom && (Date.now() - lastOfferAt) < 15000) return;
+        lastJoinFrom = msg.from;
         lastOfferAt = Date.now();
-        if (pc){ try{ pc.close(); }catch(e){} }
+        closeDirectOnly();
         pc = makePC();
         wireChannel(pc.createDataChannel("chat"));
         var offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         sigSend({ kind:"offer", sdp: pc.localDescription });
       } else if (msg.kind === "offer" && !amHost){
-        if (pc){ try{ pc.close(); }catch(e){} }
-        pc = makePC();
-        pc.ondatachannel = function(ev){ wireChannel(ev.channel); };
-        await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        var offerSdp = msg.sdp && msg.sdp.sdp;
+        if (offerSdp && offerSdp === lastOfferSdp && lastAnswerSdp){
+          // Duplicate delivery of the same offer: resend our answer instead
+          // of tearing down a negotiation that is already under way.
+          sigSend({ kind:"answer", sdp: lastAnswerSdp });
+          return;
+        }
+        lastOfferSdp = offerSdp || null;
+        closeDirectOnly();
+        var p = makePC();
+        pc = p;
+        p.ondatachannel = function(ev){ if (pc === p) wireChannel(ev.channel); };
+        await p.setRemoteDescription(new RTCSessionDescription(msg.sdp));
         remoteDescSet = true; flushIce();
-        var answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        sigSend({ kind:"answer", sdp: pc.localDescription });
+        var answer = await p.createAnswer();
+        await p.setLocalDescription(answer);
+        lastAnswerSdp = p.localDescription;
+        sigSend({ kind:"answer", sdp: p.localDescription });
       } else if (msg.kind === "answer" && amHost && pc){
+        var answerSdp = msg.sdp && msg.sdp.sdp;
+        if (remoteDescSet && answerSdp && answerSdp === lastAnswerSdp) return; // duplicate
+        if (dc && dc.readyState === "open") return; // already connected
+        lastAnswerSdp = answerSdp || null;
         await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
         remoteDescSet = true; flushIce();
       } else if (msg.kind === "ice" && pc){
         var cand = new RTCIceCandidate(msg.candidate);
         if (remoteDescSet) pc.addIceCandidate(cand).catch(function(){});
         else pendingIce.push(cand);
-      } else if (msg.kind === "data" && msg.data){
-        // MQTT fallback delivery of an app message (hello / utterance).
-        handleData(msg.data);
       } else if (msg.kind === "bye"){
-        connected = false; conn = null; setPresence("left"); setP2P("wait", "P2P接続 / Connection: 切断");
+        peerPresent = false;
+        peerLangConfirmed = false;
+        updateLangBar();
+        hadConnected = false; // do not let the watchdog chase a departed partner
+        connected = false; conn = null;
+        if (joinTimer){ clearInterval(joinTimer); joinTimer = null; }
+        setPresence("left");
+        setP2P("wait", "接続 / Connection: 相手が退出");
+        showReconnectStatus(false);
+        isReconnecting = false;
+        if (reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer = null; }
       }
     }catch(e){ /* ignore malformed signals */ }
   }
@@ -1070,64 +1526,83 @@
     }
     amHost = host;
     sigTopic = "twtcv1/" + code + "/sig";
-    setP2P("wait", "P2P接続 / Connection: 接続中…");
-    mqttClient = mqtt.connect(MQTT_URL, { clientId: "twtc-" + myPid, clean: true, reconnectPeriod: 3000, connectTimeout: 15000 });
-    mqttClient.on("connect", function(){
-      mqttClient.subscribe(sigTopic, function(){
-        sendData({ type:"hello", lang: myLang });
-        if (amHost){
-          setP2P("wait", "P2P接続 / Connection: 相手を待機中");
+    setP2P("wait", "接続 / Connection: 接続中…");
+    var client = mqtt.connect(MQTT_URL, { clientId: "twtc-" + myPid, clean: true, reconnectPeriod: 3000, connectTimeout: 15000 });
+    mqttClient = client;
+    client.on("connect", function(){
+      if (mqttClient !== client) return; // stale client
+      relayConnected = true;
+      client.subscribe(sigTopic, { qos: 1 }, function(){
+        if (mqttClient !== client) return;
+        // Announce presence/language over the relay and flush anything
+        // queued while disconnected. This runs on every relay reconnect too.
+        sigSend({ kind:"hello", lang: myLang }, 1);
+        flushPendingUtterances(true);
+        if (connected){
+          setP2P("ok", "接続 / Connection: 直接接続中");
+        } else if (peerPresent){
+          setP2P("ok", "接続 / Connection: 中継経由（発言は届きます）");
+        } else if (amHost){
+          setP2P("wait", "接続 / Connection: 相手を待機中");
         } else {
-          setP2P("wait", "P2P接続 / Connection: ルームを探しています…");
-          // Ask the host for an offer, retrying until the channel opens.
-          sigSend({ kind:"join" });
-          joinTries = 1;
-          if (joinTimer) clearInterval(joinTimer);
-          joinTimer = setInterval(function(){
-            if (connected){ clearInterval(joinTimer); joinTimer = null; return; }
-            if (joinTries >= 8 && !isReconnecting){
-              clearInterval(joinTimer); joinTimer = null;
-              setP2P("ng", "P2P接続 / Connection: ルームが見つかりません");
-              showBanner((myLang === "ja")
-                ? "そのコードのルームが見つかりませんでした。コードを確認するか、相手にルームを作ってもらってから参加してください。"
-                : "No room found for that code. Check the code, or ask your partner to create the room first, then join.");
-              return;
-            }
-            // While reconnecting, keep asking the host for a fresh offer until we are back.
-            joinTries++;
-            sigSend({ kind:"join" });
-          }, 2500);
+          setP2P("wait", "接続 / Connection: ルームを探しています…");
         }
+        if (!amHost && !connected) startJoinRetry();
       });
     });
-    mqttClient.on("message", function(topic, payload){
+    client.on("message", function(topic, payload){
+      if (mqttClient !== client) return;
       if (topic !== sigTopic) return;
       var msg = null;
       try{ msg = JSON.parse(payload.toString()); }catch(e){ return; }
       onSignal(msg);
     });
-    mqttClient.on("error", function(){
-      if (inRoom && !intentionalLeave && !connected) scheduleReconnect("relay-error");
-      else setP2P("ng", "P2P接続 / Connection: リレー接続エラー");
+    client.on("error", function(){
+      if (mqttClient !== client) return;
+      relayConnected = false;
+      if (connected) return; // direct channel still carries utterances
+      if (inRoom && !intentionalLeave && (peerPresent || hadConnected)) scheduleReconnect("relay-error");
+      else if (inRoom && !intentionalLeave) setP2P("ng", "接続 / Connection: 中継接続エラー（再試行中）");
     });
-    mqttClient.on("close", function(){
-      // mqtt.js auto-reconnects (reconnectPeriod); if we return to the page still
-      // disconnected, visibilitychange / watchdog will rejoin the room fully.
-      if (inRoom && !intentionalLeave && !connected) setPresence("reconnecting");
+    client.on("close", function(){
+      if (mqttClient !== client) return;
+      relayConnected = false;
+      // mqtt.js auto-reconnects (reconnectPeriod) and the connect handler
+      // resubscribes + re-announces hello. Keep presence as-is if the
+      // partner was here: a brief relay drop must not look like they left.
+      if (inRoom && !intentionalLeave && !connected && !peerPresent) setPresence("reconnecting");
     });
-    mqttClient.on("offline", function(){
-      if (inRoom && !intentionalLeave && !connected){ setPresence("reconnecting"); setP2P("wait", "P2P接続 / Connection: 再接続中…"); showReconnectStatus(true, Math.max(1, reconnectAttempts)); }
+    client.on("offline", function(){
+      if (mqttClient !== client) return;
+      relayConnected = false;
+      if (inRoom && !intentionalLeave && !connected && (peerPresent || hadConnected)){
+        setP2P("wait", "接続 / Connection: 再接続中…");
+        showReconnectStatus(true, Math.max(1, reconnectAttempts));
+        scheduleReconnect("relay-offline");
+      }
     });
   }
   function teardownP2P(){
     if (joinTimer){ clearInterval(joinTimer); joinTimer = null; }
     if (reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer = null; }
     if (watchdogTimer){ clearInterval(watchdogTimer); watchdogTimer = null; }
-    try{ sigSend({ kind:"bye" }); }catch(e){}
-    try{ if (dc) dc.close(); }catch(e){}
-    try{ if (pc) pc.close(); }catch(e){}
-    try{ if (mqttClient) mqttClient.end(true); }catch(e){}
+    if (heartbeatTimer){ clearInterval(heartbeatTimer); heartbeatTimer = null; }
+    if (disconnectGraceTimer){ clearTimeout(disconnectGraceTimer); disconnectGraceTimer = null; }
+    Object.keys(pendingAcks).forEach(function(id){
+      if (pendingAcks[id].timer) clearTimeout(pendingAcks[id].timer);
+    });
+    pendingAcks = {};
+    seenUtteranceIds.clear();
+    lastSentId = null;
+    try{ sigSend({ kind:"bye" }, 1); }catch(e){}
+    var oldDc = dc, oldPc = pc, oldMqtt = mqttClient;
     dc = null; pc = null; mqttClient = null; conn = null; connected = false; hadConnected = false;
+    relayConnected = false; peerPresent = false; lastPeerSeen = 0;
+    peerLangConfirmed = false; updateLangBar();
+    lastOfferAt = 0; lastJoinFrom = null; lastOfferSdp = null; lastAnswerSdp = null;
+    try{ if (oldDc) oldDc.close(); }catch(e){}
+    try{ if (oldPc) oldPc.close(); }catch(e){}
+    try{ if (oldMqtt) oldMqtt.end(true); }catch(e){}
     isReconnecting = false; reconnectAttempts = 0;
     showReconnectStatus(false);
   }
@@ -1154,54 +1629,63 @@
     stopRecording(true);
     intentionalLeave = true;
     inRoom = false;
-    peerLangKnown = false; updateLangDisplay();
     clearSession();
     teardownP2P();
+    // Reset the room code so the old code is never reused by accident:
+    // clear the join field, the in-call label, and the internal state.
+    // Creating a room again always issues a fresh random code.
+    roomCode = null;
+    sigTopic = null;
+    amHost = false;
+    $("joinCode").value = "";
+    $("roomCodeLabel").textContent = "------";
     releaseWakeLock();
     updateWakeLockUI();
-    setP2P("wait", "P2P接続 / Connection: 未接続");
+    setP2P("wait", "接続 / Connection: 未接続");
+    setLangSwitchOpen(false);
+    $("langBar").classList.add("hidden");
     $("callView").classList.add("hidden");
     $("setupView").classList.remove("hidden");
-    $("joinCode").value = "";
   });
-
   /* ---------- receiving ---------- */
   async function handleData(data){
-    if (!data || typeof data !== "object") return;
-    if (data.type === "ack"){ if (data.ackId) onAck(data.ackId); return; }
-    if (data.type === "utterance" && data.id && inRoom){
-      // Ack every copy (incl. duplicates) so the sender stops resending.
-      sendData({ type:"ack", ackId: data.id }, true);
-    }
-    if (data.id){
-      if (seenMsgIds[data.id]) return; // already processed via the other route
-      seenMsgIds[data.id] = true;
-      seenMsgOrder.push(data.id);
-      if (seenMsgOrder.length > 500){ delete seenMsgIds[seenMsgOrder.shift()]; }
-    }
+    if (!data || typeof data !== "object" || !inRoom) return;
     if (data.type === "hello"){
-      if (LANGS[data.lang]){ peerLang = data.lang; peerLangKnown = true; }
-      updateLangDisplay();
-      setPresence("connected");
-      if (!data.ack && inRoom) sendData({ type:"hello", lang: myLang, ack: true });
+      handleHello(data.lang);
+      return;
+    }
+    if (data.type === "ack"){
+      handleAck(data.id);
       return;
     }
     if (data.type !== "utterance") return;
+    // Acknowledge every copy (including duplicates) so the sender stops
+    // resending, then drop duplicates: the same utterance may arrive via
+    // both the direct channel and the relay, or be resent after a drop.
+    sendAck(data.id);
+    if (rememberUtteranceId(data.id)) return;
+    peerPresent = true; lastPeerSeen = Date.now();
     setPresence("connected");
     var orig = data.orig || "";
-    var srcLang = LANGS[data.src] ? data.src : peerLang;
-    if (!data.phrase){ peerLang = srcLang; peerLangKnown = true; updateLangDisplay(); }
+    var srcCode = normalizeLang(data.src);
+    var srcLang = LANGS[srcCode] ? srcCode : peerLang;
+    peerLang = srcLang;
+    if (LANGS[srcCode]) peerLangConfirmed = true;
+    updateLangBar();
+    // Pin our language for this message: if the user switches language
+    // while translation is in flight, this message stays consistent.
+    var myLangAtReceipt = myLang;
     var trans = data.trans || null;
-    if (trans && data.tgt && data.tgt !== myLang) trans = null; // sender guessed our language wrong
-    if (!trans && srcLang !== myLang){
+    if (trans && data.tgt && normalizeLang(data.tgt) !== myLangAtReceipt) trans = null; // sender guessed our language wrong
+    if (!trans && srcLang !== myLangAtReceipt){
       // Fallback: translate on this device
-      trans = await translateText(orig, srcLang, myLang);
+      trans = await translateText(orig, srcLang, myLangAtReceipt);
     }
-    if (srcLang === myLang) trans = null;
+    if (srcLang === myLangAtReceipt) trans = null;
     displayStage(orig, trans, false);
-    addLog(orig, trans, false);
+    addLog(orig, trans, false, srcLang, myLangAtReceipt);
     if ($("autoRead").checked){
-      speak(trans || orig, trans ? myLang : srcLang);
+      speak(trans || orig, trans ? myLangAtReceipt : srcLang);
     }
   }
   /* Split an utterance into this device's language (shown large) and the
@@ -1213,6 +1697,7 @@
     return { myText: trans, otherText: orig };
   }
   function displayStage(orig, trans, mine){
+    lastStageMine = mine;
     $("stagePlaceholder").classList.add("hidden");
     var main = $("stageMain"), sub = $("stageOrig");
     main.classList.remove("hidden"); sub.classList.remove("hidden");
@@ -1221,21 +1706,25 @@
       var parts = splitByMyLang(orig, trans, mine);
       main.textContent = parts.myText;
       sub.textContent = parts.otherText;
-      setTextDir(main, myLang);
-      setTextDir(sub, peerLang);
     }
-    else {
-      main.textContent = orig;
-      sub.textContent = (myLang === "ja") ? "（翻訳できませんでした）" : "(could not translate)";
-      setTextDir(main, mine ? myLang : peerLang);
-      setTextDir(sub, myLang);
-    }
+    else { main.textContent = orig; sub.textContent = (myLang === "ja") ? "（翻訳できませんでした）" : "(could not translate)"; }
   }
 
   /* ---------- log ---------- */
-  var logEntries = [];
-  function addLog(orig, trans, mine){
+  function addLog(orig, trans, mine, srcLang, tgtLang){
     $("logEmpty").classList.add("hidden");
+    // Keep a chronological copy for the "Save log" download (the on-screen
+    // list is newest-first). Languages are pinned per entry so the saved
+    // file stays correct even after an in-call language switch.
+    conversationLog.push({
+      ts: Date.now(), mine: !!mine, orig: orig, trans: trans || null,
+      srcLang: srcLang || (mine ? myLang : peerLang),
+      tgtLang: tgtLang || (mine ? peerLang : myLang)
+    });
+    $("saveLogBtn").disabled = false;
+    $("logSaveStatus").textContent = (myLang === "ja")
+      ? conversationLog.length + "件の発言があります。ページを閉じる前に「ログを保存」でテキストファイルとして保存できます。"
+      : conversationLog.length + " message(s). Use “Save log” to download them as a text file before closing this page.";
     var li = document.createElement("li");
     if (mine) li.className = "mine";
     var time = new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
@@ -1252,45 +1741,60 @@
     }
     li.innerHTML =
       '<p class="meta">' + esc(who) + " ・ " + esc(time) + "</p>" +
-      '<p class="t">' + esc(bigText) + "</p>" +
-      (smallText ? '<p class="o">' + esc(smallText) + "</p>" : "") +
+      '<p class="t" dir="auto">' + esc(bigText) + "</p>" +
+      (smallText ? '<p class="o" dir="auto">' + esc(smallText) + "</p>" : "") +
       '<button type="button" class="btn small replay">🔊 ' + (myLang === "ja" ? "もう一度聞く" : "Play again") + "</button>";
-    setTextDir(li.querySelector(".t"), trans ? myLang : (mine ? myLang : peerLang));
-    if (smallText) setTextDir(li.querySelector(".o"), peerLang);
+    // Pin the languages of this entry so replay stays correct even after
+    // an in-call language switch.
+    var myLangAtLog = myLang, peerLangAtLog = peerLang;
     li.querySelector(".replay").addEventListener("click", function(){
       // Replay the same text as before (translation if there is one),
       // spoken in that text's own language.
-      if (trans) speak(trans, mine ? peerLang : myLang);
-      else speak(orig, mine ? myLang : peerLang);
+      if (trans) speak(trans, mine ? peerLangAtLog : myLangAtLog);
+      else speak(orig, mine ? myLangAtLog : peerLangAtLog);
     });
-    logEntries.push({ ts: new Date().toISOString(), who: who, big: bigText, small: smallText || "" });
     var list = $("logList");
     list.insertBefore(li, list.firstChild);
   }
 
   /* ---------- sending ---------- */
-  async function sendUtterance(text, srcLangOverride){
+  async function sendUtterance(text){
     text = (text || "").trim();
     if (!text) return;
-    if (!p2pOpen() && !relayReady()){
-      showBanner((myLang === "ja")
-        ? "まだ相手と接続していません。相手が参加してから送ってください。（表示の確認のため、自分のログには残ります）"
-        : "Not connected to your partner yet. (Saved to your log so you can check the layout.)");
-    }
     $("talkStatus").textContent = (myLang === "ja") ? "翻訳しています…" : "Translating…";
-    var srcLang = (srcLangOverride && LANGS[srcLangOverride]) ? srcLangOverride : myLang;
-    var trans = (srcLang === peerLang) ? null : await translateText(text, srcLang, peerLang); // null on failure -> receiver translates
-    var msg = { type:"utterance", id: myPid + "-" + Date.now() + "-" + (++msgSeq), orig: text, trans: trans, src: srcLang, tgt: peerLang, phrase: !!srcLangOverride, ts: Date.now() };
-    var route = sendData(msg);
-    trackAck(msg);
+    // Pin the languages for this utterance: switching language while the
+    // translation is in flight must not relabel this message.
+    var srcLang = myLang, tgtLang = peerLang;
+    var trans = await translateText(text, srcLang, tgtLang); // null on failure -> receiver translates
+    // The id includes our peer id so the two sides can never collide, and is
+    // used for de-duplication + acknowledgement across both delivery paths.
+    var msg = { type:"utterance", id: myPid + "-" + (++msgSeq), orig: text, trans: trans, src: srcLang, tgt: tgtLang, ts: Date.now() };
+    rememberUtteranceId(msg.id);
+    lastSentId = msg.id;
+    // Direct channel first; the MQTT relay carries it when the direct
+    // channel is not open. If neither is up right now (or the partner has
+    // not joined yet), the acknowledgement retry below keeps resending —
+    // via the relay — until delivery is confirmed, so an utterance spoken
+    // during a drop is no longer lost.
+    var route = deliverUtterance(msg, false);
+    queuePendingAck(msg);
     displayStage(text, trans, true);
-    addLog(text, trans, true);
-    $("talkStatus").textContent = (route === "relay")
-      ? ((myLang === "ja") ? "送信しました（リレー経由）。" : "Sent (via relay).")
-      : ((myLang === "ja") ? "送信しました。" : "Sent.");
-    setTimeout(function(){
-      if (!holding && !recognizing) $("talkStatus").textContent = holdInstruction();
-    }, 3000);
+    addLog(text, trans, true, srcLang, tgtLang);
+    if (route === "relay" && peerPresent){
+      $("talkStatus").textContent = (myLang === "ja")
+        ? "中継経由で送信しました。相手の到達確認を待っています…"
+        : "Sent via the relay. Waiting for delivery confirmation…";
+    } else if (route && !peerPresent){
+      $("talkStatus").textContent = (myLang === "ja")
+        ? "相手が参加し次第、この発言は自動で届きます。"
+        : "This message will be delivered automatically once your partner joins.";
+    } else if (route){
+      $("talkStatus").textContent = (myLang === "ja") ? "送信しました。到達確認を待っています…" : "Sent. Waiting for delivery confirmation…";
+    } else {
+      $("talkStatus").textContent = (myLang === "ja")
+        ? "まだつながっていません。つながり次第、この発言は自動で届きます。"
+        : "Not connected yet. This message will be delivered automatically once connected.";
+    }
   }
 
   /* ---------- speech recognition: hold-to-talk ----------
@@ -1478,52 +1982,201 @@
   $("textSendBtn").addEventListener("click", sendFromText);
   $("textInput").addEventListener("keydown", function(e){ if (e.key === "Enter") sendFromText(); });
 
-  /* ---------- real-estate preset phrases (Japanese -> partner language) ---------- */
-  var PRESET_PHRASES = [
-    "重要事項説明を始めます。",
-    "抵当権が設定されています。",
-    "契約不適合責任について説明します。",
-    "仲介手数料は家賃の1か月分です。",
-    "敷金と礼金について説明します。",
-    "再建築不可の土地です。",
-    "相続登記が未了です。",
-    "固定資産税と都市計画税について説明します。",
-    "管理費と修繕積立金について説明します。",
-    "本人確認書類を見せてください。"
+  /* ---------- real estate canned phrases ----------
+     One tap previews a plain-language explanation; a second tap sends it
+     through the normal utterance path, so it is translated into the
+     partner's language, read aloud on their device, de-duplicated and
+     retried until acknowledged exactly like a spoken message. Japanese and
+     English texts are hand-written; for any other sender language the
+     Japanese text is first translated into the sender's language so the
+     message is never mislabeled. Sentences are kept short and concrete so
+     machine translation into the other 30 languages stays accurate. */
+  var PHRASES = [
+    { ja:"重要事項説明", en:"Important-matters explanation",
+      textJa:"重要事項説明は、契約の前に、物件の大切な内容を宅地建物取引士が説明する手続きです。分からない点は、その場で質問してください。説明を聞いて納得してから契約しましょう。",
+      textEn:"The important-matters explanation is a procedure in which a licensed real estate transaction specialist explains the key points of the property before the contract. If anything is unclear, please ask on the spot. Let us sign the contract only after you understand and are satisfied with the explanation." },
+    { ja:"抵当権", en:"Mortgage (lien)",
+      textJa:"抵当権は、ローンの担保として金融機関が不動産に付けている権利です。売買では通常、引き渡しのときに抵当権を消してからお渡しします。登記で確認できます。",
+      textEn:"A mortgage is a right that a financial institution holds over a property as security for a loan. In a sale, the mortgage is normally removed at the time of handover, before the property is delivered to you. This can be confirmed in the registry." },
+    { ja:"契約不適合責任", en:"Seller's liability for non-conformity",
+      textJa:"契約不適合責任とは、引き渡された物件が契約の内容と違う場合に、売主が責任を負う決まりです。期間や条件は契約書に書かれていますので、一緒に確認しましょう。",
+      textEn:"The seller's liability for non-conformity means that if the delivered property does not match the contract, the seller is responsible. The period and conditions are written in the contract, so let us check them together." },
+    { ja:"仲介手数料", en:"Brokerage commission",
+      textJa:"仲介手数料は、不動産会社の仲介に対する報酬です。原則としてお客様のご負担ですが、物件によっては不要な場合もあります。金額は法律で上限が決まっており、契約前に書面でお伝えします。",
+      textEn:"The brokerage commission is the fee for the real estate company's brokerage work. In principle it is paid by the customer, but for some properties it is not required. The maximum amount is set by law, and we will tell you the amount in writing before the contract." },
+    { ja:"敷金・礼金", en:"Security deposit / key money",
+      textJa:"敷金は、家賃の滞納や原状回復に備えて預けるお金です。退去時に精算し、残りが返ります。礼金は貸主へのお礼として払うお金で、原則として返ってきません。",
+      textEn:"The security deposit is money held in case of unpaid rent or restoration costs. It is settled when you move out, and the remainder is returned. Key money is paid to the landlord as a gratuity and, in principle, is not returned." },
+    { ja:"再建築不可", en:"Cannot be rebuilt",
+      textJa:"再建築不可とは、今の建物を取り壊すと、同じ場所に新しい建物を建てられない土地のことです。価格は安めですが、ローンや将来の建て替えに制限があります。",
+      textEn:"“Cannot be rebuilt” means that if the current building is demolished, a new building cannot be built on the same land. The price tends to be lower, but there are restrictions on loans and on rebuilding in the future." },
+    { ja:"相続登記未了", en:"Inheritance registration not completed",
+      textJa:"相続登記未了とは、前の所有者が亡くなったあと、名義を相続人に移す登記がまだ終わっていない状態です。現在は法律で義務になっています。売買の前に登記を整える必要があり、時間がかかる場合があります。",
+      textEn:"“Inheritance registration not completed” means that after the previous owner passed away, the registration transferring the title to the heirs has not yet been finished. It is now required by law. The registration must be completed before the sale, and it may take time." },
+    { ja:"固定資産税", en:"Property tax",
+      textJa:"固定資産税は、不動産を持っている人が毎年払う税金です。金額は自治体が決めます。売買の年は、売主と買主で日割り精算することが多いです。",
+      textEn:"Property tax is a tax paid every year by the owner of real estate. The amount is decided by the local government. In the year of a sale, the seller and buyer often share it on a daily pro-rata basis." },
+    { ja:"管理費・修繕積立金", en:"Management fee / repair reserve",
+      textJa:"管理費は、マンションの共用部分の管理に使う毎月のお金です。修繕積立金は、将来の大規模修繕に備えて積み立てるお金です。どちらも毎月かかります。",
+      textEn:"The management fee is a monthly payment for managing the common areas of the condominium. The repair reserve fund is money saved for large-scale repairs in the future. Both are charged every month." },
+    { ja:"本人確認", en:"Identity verification",
+      textJa:"本人確認のため、パスポートや在留カードなど、顔写真のある身分証明書を見せてください。法律で決められた手続きです。ご協力をお願いします。",
+      textEn:"For identity verification, please show a photo ID such as your passport or residence card. This is a procedure required by law. Thank you for your cooperation." }
   ];
-  (function buildPhrases(){
+  function buildPhraseButtons(){
     var grid = $("phraseGrid");
-    PRESET_PHRASES.forEach(function(phrase){
-      var b = document.createElement("button");
-      b.type = "button"; b.className = "btn small"; b.textContent = phrase;
-      b.addEventListener("click", function(){ sendUtterance(phrase, "ja"); });
-      grid.appendChild(b);
+    if (!grid || grid.children.length) return;
+    PHRASES.forEach(function(phrase, i){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "phrase-btn";
+      btn.setAttribute("aria-pressed", "false");
+      btn.innerHTML = '<span class="phrase-ja">' + esc(phrase.ja) + '</span>' +
+                      '<span class="phrase-en">' + esc(phrase.en) + "</span>";
+      btn.addEventListener("click", function(){
+        if (phraseSending) return;
+        selectedPhraseIndex = (selectedPhraseIndex === i) ? -1 : i;
+        updatePhrasePreview();
+        if (selectedPhraseIndex >= 0){
+          $("phrasePreview").scrollIntoView({ block:"nearest", behavior:"smooth" });
+        }
+      });
+      grid.appendChild(btn);
     });
-  })();
+  }
+  function updatePhrasePreview(){
+    var btns = $("phraseGrid").querySelectorAll(".phrase-btn");
+    btns.forEach(function(b, i){
+      b.setAttribute("aria-pressed", i === selectedPhraseIndex ? "true" : "false");
+    });
+    var preview = $("phrasePreview");
+    if (selectedPhraseIndex < 0 || !PHRASES[selectedPhraseIndex]){
+      preview.classList.add("hidden");
+      return;
+    }
+    var phrase = PHRASES[selectedPhraseIndex];
+    $("phrasePreviewTitle").textContent = phrase.ja + " / " + phrase.en;
+    if (myLang === "ja"){
+      $("phrasePreviewText").textContent = phrase.textJa;
+    } else if (myLang === "en"){
+      $("phrasePreviewText").textContent = phrase.textEn;
+    } else {
+      $("phrasePreviewText").textContent = phrase.textEn +
+        "\n\n（送信時にあなたの言語に翻訳されます / It will be translated into your language before sending.)";
+    }
+    preview.classList.remove("hidden");
+  }
+  async function sendSelectedPhrase(){
+    if (phraseSending || selectedPhraseIndex < 0) return;
+    if (holding){
+      $("talkStatus").textContent = (myLang === "ja")
+        ? "録音中は定型フレーズを送れません。ボタンを離して送信してから送ってください。"
+        : "You cannot send a phrase while recording. Release the button to send, then try again.";
+      return;
+    }
+    var phrase = PHRASES[selectedPhraseIndex];
+    phraseSending = true;
+    $("phraseSendBtn").disabled = true;
+    try{
+      var sourceText = null;
+      if (myLang === "ja") sourceText = phrase.textJa;
+      else if (myLang === "en") sourceText = phrase.textEn;
+      else {
+        $("talkStatus").textContent = (myLang === "ja") ? "定型フレーズを準備しています…" : "Preparing the phrase…";
+        sourceText = await translateText(phrase.textJa, "ja", myLang);
+      }
+      if (!sourceText || !sourceText.trim()){
+        showBanner((myLang === "ja")
+          ? "定型フレーズをあなたの言語に翻訳できませんでした。少し待ってからもう一度お試しください。"
+          : "Could not translate the phrase into your language. Please wait a moment and try again.");
+        return;
+      }
+      await sendUtterance(sourceText);
+      selectedPhraseIndex = -1;
+      updatePhrasePreview();
+    } finally {
+      phraseSending = false;
+      $("phraseSendBtn").disabled = false;
+    }
+  }
+  $("phraseSendBtn").addEventListener("click", sendSelectedPhrase);
+  $("phraseCancelBtn").addEventListener("click", function(){
+    if (phraseSending) return;
+    selectedPhraseIndex = -1;
+    updatePhrasePreview();
+  });
 
-  /* ---------- conversation log download ---------- */
-  $("logDownloadBtn").addEventListener("click", function(){
-    var lines = logEntries.map(function(e){
-      return "[" + e.ts + "] " + e.who + ": " + e.big + (e.small ? "\n  " + e.small : "");
+  /* ---------- save conversation log (.txt download) ---------- */
+  function pad2(n){ return (n < 10 ? "0" : "") + n; }
+  function langFileLabel(code){
+    code = normalizeLang(code);
+    var label = LANG_LABELS[code];
+    return langOf(code).name + (label ? " (" + label.en + ")" : "");
+  }
+  function buildLogFileText(){
+    var lines = [];
+    lines.push("World Call 会話ログ / Conversation log");
+    lines.push("保存日時 / Saved: " + new Date().toLocaleString());
+    lines.push("ルームコード / Room code: " + (roomCode || "-"));
+    lines.push("言語 / Languages: " + langFileLabel(myLang) + " ⇄ " + langFileLabel(peerLang));
+    lines.push("発言数 / Messages: " + conversationLog.length);
+    lines.push("----------------------------------------");
+    conversationLog.forEach(function(entry){
+      var d = new Date(entry.ts);
+      var stamp = d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) +
+                  " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+      lines.push("");
+      lines.push("[" + stamp + "] " + (entry.mine ? "あなた / You" : "相手 / Partner") +
+                 " — " + langFileLabel(entry.srcLang));
+      lines.push(entry.orig);
+      if (entry.trans){
+        lines.push("→ " + langFileLabel(entry.tgtLang) + ": " + entry.trans);
+      } else {
+        lines.push("→ （翻訳なし / no translation）");
+      }
     });
-    var blob = new Blob(["\ufeff" + (lines.length ? lines.join("\n") : "(no messages)") + "\n"], { type: "text/plain;charset=utf-8" });
+    lines.push("");
+    return lines.join("\n");
+  }
+  $("saveLogBtn").addEventListener("click", function(){
+    if (!conversationLog.length) return;
+    var now = new Date();
+    var filename = "translator-log-" + now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) +
+                   "-" + pad2(now.getHours()) + pad2(now.getMinutes()) + ".txt";
+    // BOM so Japanese text opens correctly in Windows text editors too.
+    var blob = new Blob(["\ufeff" + buildLogFileText()], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
-    var d = new Date(), pad = function(n){ return (n < 10 ? "0" : "") + n; };
-    a.href = URL.createObjectURL(blob);
-    a.download = "translator-log-" + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + ".txt";
+    a.href = url; a.download = filename;
     document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    $("logSaveStatus").textContent = (myLang === "ja")
+      ? "ダウンロードを開始しました: " + filename + "（" + conversationLog.length + "件）"
+      : "Download started: " + filename + " (" + conversationLog.length + " message(s))";
   });
 
   /* ---------- TTS ---------- */
   var voices = [];
+  function voiceMatchesLang(voiceLang, code){
+    if (!voiceLang) return false;
+    code = normalizeLang(code).toLowerCase();
+    var vl = voiceLang.toLowerCase().replace(/_/g, "-");
+    if (code === "he") return vl.indexOf("he") === 0 || vl.indexOf("iw") === 0;
+    if (code === "tl") return vl.indexOf("tl") === 0 || vl.indexOf("fil") === 0;
+    if (code === "zh-cn") return vl.indexOf("zh-cn") === 0 || vl.indexOf("zh-hans") === 0 || vl === "zh";
+    if (code === "zh-tw") return vl.indexOf("zh-tw") === 0 || vl.indexOf("zh-hk") === 0 || vl.indexOf("zh-hant") === 0;
+    // Base-language codes (ja, ur, my, ...): match the primary subtag only,
+    // so e.g. a "my-MM" voice matches "my" but unrelated voices never do.
+    return vl === code || vl.indexOf(code + "-") === 0;
+  }
   function populateVoices(){
     if (!("speechSynthesis" in window)) return;
     voices = window.speechSynthesis.getVoices() || [];
     var sel = $("voiceSelect");
     var prev = sel.value;
     sel.innerHTML = "";
-    // we read translations into our own language
+    // We read translations into our own language. Hebrew voices are still
+    // tagged with the legacy "iw" code on some platforms.
     var matched = voices.filter(function(v){ return voiceMatchesLang(v.lang, myLang); });
     var list = matched.length ? matched : voices;
     if (!list.length){
@@ -1581,6 +2234,11 @@
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
       u.lang = langOf(lang).speech;
+      // Only assign a voice that actually matches this language. If the
+      // device has no such voice, u.lang alone lets the browser pick its
+      // best match (or stay silent) instead of mispronouncing with an
+      // unrelated voice; the translated text always remains on screen
+      // (stage + log) either way.
       var v = currentVoice();
       if (v && voiceMatchesLang(v.lang, lang)) u.voice = v;
       u.rate = parseFloat($("rateRange").value);
@@ -1604,7 +2262,11 @@
   });
 
   /* ---------- init ---------- */
+  var versionEl = $("appVersion");
+  if (versionEl && window.APP_VERSION) versionEl.textContent = "版 / Version: " + window.APP_VERSION;
   checkSR();
+  buildLanguageSelects();
+  buildPhraseButtons();
   setRole("ja"); // also probes translation availability for the selected language
   syncPitchUI();
   syncRateUI();
@@ -1621,7 +2283,7 @@
     startSignaling(saved.code, saved.host);
     saveSession();
     setPresence("reconnecting");
-    setP2P("wait", "P2P接続 / Connection: 再接続中…");
+    setP2P("wait", "接続 / Connection: 再接続中…");
     showReconnectStatus(true, 1);
     showBanner(saved.role === "ja"
       ? "ページが再読み込みされたため、ルーム " + saved.code + " に自動で復帰しました。"
@@ -1630,9 +2292,9 @@
     // If nobody is there yet, fall back to the normal waiting state.
     setTimeout(function(){
       if (inRoom && !connected && !isReconnecting) return;
-      if (inRoom && !connected && !hadConnected){
+      if (inRoom && !connected && !hadConnected && !peerPresent){
         // Still trying via the guest join-retry (which keeps going while isReconnecting).
-        if (amHost){ isReconnecting = false; showReconnectStatus(false); setPresence("waiting"); setP2P("wait", "P2P接続 / Connection: 相手を待機中"); }
+        if (amHost){ isReconnecting = false; showReconnectStatus(false); setPresence("waiting"); setP2P("wait", "接続 / Connection: 相手を待機中"); }
       }
     }, 20000);
   })();
