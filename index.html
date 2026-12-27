@@ -252,6 +252,22 @@
   body:has(#callView:not(.hidden)) .ver-line,
   body:has(#callView:not(.hidden)) .wrap>details.note,
   body:has(#callView:not(.hidden)) .chips{display:none}
+
+  /* one-screen priority (2026-12-27) */
+  .wrap{padding:8px 10px 12px}
+  h1{font-size:1.05rem;margin:2px 0}
+  .card{padding:10px;margin:0 0 8px}
+  .card h2{font-size:.95rem;margin:0 0 6px}
+  .hint{font-size:.75rem;margin:4px 0 0}
+  .btn{min-height:42px;padding:8px 12px}
+  .btn.block{margin-top:8px;font-size:.95rem}
+  label.flabel{margin:8px 0 4px;font-size:.8rem}
+  select.lang-select,.lang-select{min-height:42px;padding:8px;font-size:1rem}
+  details.note,details.fold{margin:0 0 6px;padding:8px 10px;font-size:.8rem}
+  .room-code{font-size:1.15rem;letter-spacing:.12em}
+  .stage{min-height:84px;max-height:26dvh}
+  .talk-btn{width:96px;height:96px}
+  @media (max-height:720px){.talk-btn{width:80px;height:80px}.stage{min-height:64px}}
 </style>
 </head>
 <body>
@@ -293,12 +309,12 @@
   <p class="hint">押し続けて話す（長押しトーク） → 翻訳（端末内を優先し、使えない場合はWeb翻訳） → 相手の端末で読み上げ。対応32言語：日本語・英語・中国語（簡体字・繁体字）・韓国語・ベトナム語・タイ語・イタリア語・フランス語・スペイン語・ドイツ語・ロシア語・ポルトガル語・ウクライナ語・オランダ語・ポーランド語・アラビア語・ペルシア語・トルコ語・ヘブライ語・ヒンディー語・インドネシア語・ウルドゥー語・タガログ語・ミャンマー語・クメール語・ネパール語・ベンガル語・マレー語・スワヒリ語・タミル語・テルグ語。専用サーバーを持たないP2P接続の公開版です（接続の取り次ぎに公開MQTTリレーを使い、直接接続できない場合は発言もその中継経由で届きます。ルームコードを知っている人は参加できるため、機密性の高い内容には使わないでください）。<br>
   Hold to talk → translation (on-device first, web translation as fallback) → spoken aloud on your partner's device. 32 languages: Japanese, English, Chinese (Simplified & Traditional), Korean, Vietnamese, Thai, Italian, French, Spanish, German, Russian, Portuguese, Ukrainian, Dutch, Polish, Arabic, Persian, Turkish, Hebrew, Hindi, Indonesian, Urdu, Tagalog, Burmese, Khmer, Nepali, Bengali, Malay, Swahili, Tamil, Telugu. P2P edition with no app server (a public MQTT relay introduces the two devices, and if a direct connection cannot be established, messages are delivered through that relay instead. Anyone who knows the room code can join, so do not use it for confidential content).</p></details>
 
-  <div class="chips" aria-label="対応状況 / Capability status">
+  <details class="note"><summary>診断表示 / Diagnostics（通常は開かなくてOK）</summary><div class="chips" aria-label="対応状況 / Capability status">
     <span class="chip"><span class="dot wait" id="dotSR"></span><span id="chipSR">音声認識 / Speech: …</span></span>
     <span class="chip"><span class="dot wait" id="dotTR"></span><span id="chipTR">翻訳 / Translation: …</span></span>
     <span class="chip"><span class="dot wait" id="dotP2P"></span><span id="chipP2P">接続 / Connection: 未接続</span></span>
     <span class="chip"><span class="dot wait" id="dotWL"></span><span id="chipWL">画面スリープ防止 / Wake Lock: —</span></span>
-  </div>
+  </div></details>
 
   <details class="note" id="webNote">
     <summary>Web翻訳についての注意 / About web translation</summary>
@@ -368,7 +384,7 @@
         <button type="button" class="btn small" id="copyInviteBtn">招待リンクをコピー / Copy invite link</button>
         <button type="button" class="btn small" id="leaveBtn">退出 / Leave</button>
       </div>
-      <div class="wakelock-row">
+      <div class="wakelock-row" style="display:none">
         <span class="wl-status"><span class="dot wait" id="dotWL2"></span><span id="wakeLockLabel">画面スリープ防止 / Wake Lock: —</span></span>
       </div>
       <p class="reconnect-status hidden" id="reconnectStatus" role="status"></p>
