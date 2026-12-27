@@ -618,7 +618,7 @@ function generateCode(){
 }
 function inviteUrl(){
   var base=location.href.split("?")[0].split("#")[0];
-  return base+"?room="+encodeURIComponent(roomCode)+"&exp="+expiresAt;
+  return base+"?room="+encodeURIComponent(roomCode)+"&exp="+expiresAt+"&openExternalBrowser=1";
 }
 function isExpired(){return expiresAt>0&&Date.now()>expiresAt;}
 function fmtTime(ts){return new Date(ts).toLocaleString();}
@@ -1053,7 +1053,7 @@ $("endRoomBtn").addEventListener("click",function(){
 });
 $("copyLinkBtn").addEventListener("click",async function(){
   var url=inviteUrl();
-  var inviteText="World Callに招待します。リンクを開いて参加してください。\n"+url+"\n※iPhone/iPadは音声で話す側はできません（字幕・読み上げ・テキスト送信は可能）。Androidで話す場合はChromeで直接開いてください（アプリ内ブラウザでは聞き取れない場合があります）。";
+  var inviteText="World Callに招待します。リンクを開いて参加してください。\n"+url+"\n※iPhoneはSafari、AndroidはChromeで直接開いてください。LINEやWhatsAppの中で開くと音声が使えないことがあります。";
   try{await navigator.clipboard.writeText(inviteText);$("copyLinkBtn").textContent="コピーしました / Copied";}
   catch(e){prompt("招待リンク / Invite link",url);}
   setTimeout(function(){$("copyLinkBtn").textContent="招待リンクをコピー / Copy invite link";},2000);
