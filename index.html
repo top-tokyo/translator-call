@@ -259,14 +259,20 @@
       Pick your language from the dropdown (32 languages, grouped by region). Each person picks their own language; messages are translated both ways automatically. You can also switch during the call — tap your language at the top of the call screen and use the dropdown, no need to leave.</p>
 
       <h2 style="margin-top:22px">2. ルーム / Room</h2>
-      <button type="button" class="btn primary block" id="createBtn">ルームを作る（コード発行）/ Create a room</button>
+      <label class="flabel" for="expirySelect">利用期限 / Expiry</label>
+      <select class="lang-select" id="expirySelect" aria-label="利用期限 / Expiry">
+        <option value="1">1時間 / 1 hour</option>
+        <option value="3" selected>3時間 / 3 hours</option>
+        <option value="24">24時間 / 24 hours</option>
+      </select>
+      <button type="button" class="btn primary block" id="createBtn">ルームを作る（発行コード＋期限付き）/ Create a room</button>
       <label class="flabel" for="joinCode">コードで参加 / Join with a code</label>
       <div class="code-row">
-        <input class="code-input" id="joinCode" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000" aria-label="6桁コード / 6-digit code">
+        <input class="code-input" id="joinCode" autocomplete="off" maxlength="32" placeholder="16文字の発行コード" aria-label="発行コード / Room code" style="text-transform:uppercase">
         <button type="button" class="btn primary" id="joinBtn">参加 / Join</button>
       </div>
-      <p class="hint">2人用です。作った人がコードを相手に伝え、相手が同じコードで参加するとつながります（直接接続できない回線同士でも、中継経由で発言が届きます）。<br>
-      For two people. Share the code; when your partner joins with it, you are connected (even on networks where a direct connection fails, messages arrive via the relay).</p>
+      <p class="hint">2人用です。英数字16文字の発行コードと利用期限付きです。招待リンクを相手に送ると、相手はリンクを開くだけで参加できます。期限を過ぎると入室できません。<br>
+      For two people. Rooms use a 16-character issued code with an expiry. Send the invite link; your partner just opens it to join. Expired rooms cannot be joined.</p>
     </div>
 
     <details class="card">
@@ -291,10 +297,12 @@
         <div>
           <div style="font-size:.8rem;color:var(--muted)">ルームコード / Room code</div>
           <div class="room-code" id="roomCodeLabel">------</div>
+          <div style="font-size:.85rem;color:var(--muted)" id="roomExpiryLabel"></div>
         </div>
         <div class="presence"><span class="dot wait" id="peerDot"></span><span id="peerLabel">相手を待っています… / Waiting for partner…</span></div>
       </div>
       <div class="btn-row">
+        <button type="button" class="btn small" id="copyInviteBtn">招待リンクをコピー / Copy invite link</button>
         <button type="button" class="btn small" id="leaveBtn">退出 / Leave</button>
       </div>
       <div class="wakelock-row">
@@ -640,7 +648,7 @@
   var myLang = "ja";
   var peerLang = "en";   // learned from the partner's "hello" once connected
   var peerLangConfirmed = false; // true only after hello/utterance proves peerLang
-  var roomCode = null;
+  var roomCode = null; var roomExpiresAt = 0;
   var conn = null, connected = false;   // conn wraps the WebRTC data channel: conn.send(obj)
   var mqttClient = null, pc = null, dc = null, sigTopic = null;
   var myPid = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -1613,25 +1621,61 @@
     isReconnecting = false; reconnectAttempts = 0;
     showReconnectStatus(false);
   }
+  function generateRoomCode(){
+    var chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789", out="";
+    var buf=new Uint32Array(16);
+    (window.crypto||{}).getRandomValues ? crypto.getRandomValues(buf) : buf.forEach(function(_,i){buf[i]=Math.floor(Math.random()*4294967296);});
+    for(var i=0;i<16;i++) out+=chars[buf[i]%chars.length];
+    return out;
+  }
+  function fmtExpiry(ts){ return ts ? new Date(ts).toLocaleString() : ""; }
+  function updateRoomLabels(){
+    $("roomCodeLabel").textContent = roomCode || "------";
+    $("roomExpiryLabel").textContent = roomExpiresAt ? ("利用期限 / Expires: " + fmtExpiry(roomExpiresAt)) : "";
+  }
   $("createBtn").addEventListener("click", function(){
-    var code = String(Math.floor(100000 + Math.random()*900000));
+    var code = generateRoomCode();
+    var hours = parseInt(($("expirySelect")||{}).value || "3", 10);
+    roomExpiresAt = Date.now() + hours*3600*1000;
     amHost = true;
     enterCall(code);
+    updateRoomLabels();
     startSignaling(code, true);
     saveSession();
   });
+  $("copyInviteBtn").addEventListener("click", function(){
+    if(!roomCode) return;
+    var url = location.origin + location.pathname + "?room=" + encodeURIComponent(roomCode) + "&exp=" + roomExpiresAt;
+    var text = "World Callに招待します。リンクを開いて参加してください。\n" + url + "\n発行コード: " + roomCode + "（利用期限: " + fmtExpiry(roomExpiresAt) + "）\n※iPhone/iPadは音声で話す側はできません（字幕・読み上げ・テキスト送信は可能）。Androidで話す場合はChromeで直接開いてください（アプリ内ブラウザでは聞き取れない場合があります）。";
+    function done(){ $("copyInviteBtn").textContent = "コピーしました / Copied"; setTimeout(function(){ $("copyInviteBtn").textContent = "招待リンクをコピー / Copy invite link"; }, 2000); }
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function(){ prompt("招待リンク / Invite link", text); });
+    else prompt("招待リンク / Invite link", text);
+  });
   $("joinBtn").addEventListener("click", function(){
-    var code = ($("joinCode").value || "").replace(/\D/g,"");
-    if (code.length !== 6){
-      showBanner((myLang === "ja") ? "6桁のコードを入力してください。" : "Please enter the 6-digit code.");
+    var code = ($("joinCode").value || "").replace(/[^A-Za-z0-9]/g,"").toUpperCase();
+    if (code.length < 12){
+      showBanner((myLang === "ja") ? "発行コード（16文字）を入力してください。" : "Please enter the 16-character room code.");
+      return;
+    }
+    if (roomExpiresAt && Date.now() > roomExpiresAt){
+      showBanner((myLang === "ja") ? "この部屋の利用期限が切れています。主催者に新しいリンクを発行してもらってください。" : "This room has expired. Please ask the host for a new link.");
       return;
     }
     amHost = false;
     enterCall(code);
+    updateRoomLabels();
     startSignaling(code, false);
     saveSession();
   });
   $("joinCode").addEventListener("keydown", function(e){ if (e.key === "Enter") $("joinBtn").click(); });
+  (function(){
+    var q = new URLSearchParams(location.search);
+    var rc = (q.get("room") || "").replace(/[^A-Za-z0-9]/g,"").toUpperCase();
+    var exp = parseInt(q.get("exp") || "0", 10);
+    if (exp) roomExpiresAt = exp;
+    if (rc) $("joinCode").value = rc;
+    if (rc && exp && Date.now() > exp) showBanner("この部屋の利用期限が切れています（期限: " + fmtExpiry(exp) + "）。主催者に新しいリンクを発行してもらってください。 / This room has expired. Please ask the host for a new link.");
+  })();
   $("leaveBtn").addEventListener("click", function(){
     stopRecording(true);
     intentionalLeave = true;
@@ -1646,6 +1690,7 @@
     amHost = false;
     $("joinCode").value = "";
     $("roomCodeLabel").textContent = "------";
+    roomExpiresAt = 0; updateRoomLabels();
     releaseWakeLock();
     updateWakeLockUI();
     setP2P("wait", "接続 / Connection: 未接続");
