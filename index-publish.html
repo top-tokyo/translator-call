@@ -1,0 +1,2417 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<script>window.APP_VERSION="2026-12-27-32lang-v11-2person";</script>
+<link rel="icon" href="data:," />
+<title>World Call — リアルタイム翻訳通話 / World Call — Real-time Voice Translator</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f6f8; --surface:#ffffff; --surface2:#eef1f4; --ink:#16202a; --muted:#5b6b7a;
+    --line:#d7dee5; --accent:#0e7a6d; --accent-ink:#ffffff; --accent-soft:#dff3ef;
+    --warn-bg:#fdf0e2; --warn-ink:#8a4b12; --warn-line:#eecfa8;
+    --danger:#b3372f; --ok:#1c7c43; --chip:#e7edf2;
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#10161c; --surface:#1a232d; --surface2:#222e3a; --ink:#e8eef3; --muted:#9db0c0;
+      --line:#33424f; --accent:#2bb39f; --accent-ink:#06231e; --accent-soft:#173b35;
+      --warn-bg:#3a2a16; --warn-ink:#f2c184; --warn-line:#6b4d24;
+      --danger:#ff9d94; --ok:#6fd598; --chip:#26333f;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,-apple-system,"Segoe UI",sans-serif;
+    line-height:1.55; padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button,[role="button"],select,input:not([type="checkbox"]){min-height:44px}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 16px 40px}
+  h1{font-size:1.35rem;margin:6px 0 2px;letter-spacing:.01em}
+  .sub{color:var(--muted);font-size:.9rem;margin:0 0 14px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+  .chip{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:.8rem;display:inline-flex;gap:6px;align-items:center}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+  .dot.ok{background:var(--ok)} .dot.ng{background:var(--danger)} .dot.wait{background:#d99a26}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:0 0 16px}
+  .card h2{font-size:1.05rem;margin:0 0 10px}
+  .card h3{font-size:.95rem;margin:18px 0 8px}
+  .lang-select{
+    width:100%;border:2px solid var(--line);border-radius:12px;padding:12px;
+    font:inherit;font-size:1.1rem;font-weight:700;min-height:52px;
+    background:var(--surface2);color:var(--ink);cursor:pointer;
+  }
+  .lang-select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .role[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+  label.flabel{display:block;font-size:.85rem;font-weight:600;margin:14px 0 6px}
+  .code-row{display:flex;gap:10px;flex-wrap:wrap}
+  .code-input{
+    flex:1 1 160px;min-width:0;width:100%;font-size:1.6rem;letter-spacing:.22em;text-align:center;font-weight:700;
+    padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);
+    font-variant-numeric:tabular-nums;
+  }
+  .btn{
+    border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:12px;
+    padding:10px 18px;font:inherit;font-weight:600;cursor:pointer;min-height:48px;
+  }
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn.block{width:100%;margin-top:14px;font-size:1.05rem}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.small{min-height:40px;padding:6px 12px;font-size:.88rem}
+  .hint{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+  .banner{
+    background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line);
+    border-radius:12px;padding:12px 14px;font-size:.9rem;margin:0 0 16px;display:none;
+  }
+  .banner.show{display:block}
+  .banner button{float:right;background:none;border:none;color:inherit;font-size:1.1rem;cursor:pointer;min-height:32px;min-width:36px}
+  .web-note{
+    background:var(--surface);border:1px solid var(--line);border-radius:12px;
+    padding:10px 14px;font-size:.85rem;color:var(--muted);margin:0 0 16px;line-height:1.6;
+  }
+  .web-note strong{color:var(--ink)}
+  .web-note .web-note-title{font-weight:700;color:var(--ink);display:block;margin-bottom:2px}
+  .hidden{display:none !important}
+  .room-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  .room-code{font-size:1.9rem;font-weight:800;letter-spacing:.3em;font-variant-numeric:tabular-nums}
+  .presence{font-size:.92rem;font-weight:600}
+  .presence .dot{display:inline-block;vertical-align:middle;margin-right:6px}
+  .lang-bar{
+    position:sticky;top:8px;z-index:30;
+    display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch;
+    background:var(--surface);border:2px solid var(--accent);border-radius:var(--radius);
+    padding:12px;margin:0 0 16px;box-shadow:0 8px 24px rgba(0,0,0,.18);
+  }
+  .lang-side{border-radius:12px;padding:10px 8px;text-align:center;min-width:0}
+  .lang-side.mine{background:var(--accent-soft)}
+  .lang-side.partner{background:var(--surface2)}
+  .lang-side.unknown{opacity:.75}
+  .lang-who{display:block;font-size:.85rem;font-weight:700;color:var(--muted);letter-spacing:.04em}
+  .lang-name{display:block;font-size:clamp(1.45rem,6.5vw,2.1rem);font-weight:800;line-height:1.6;margin:2px 0;overflow-wrap:anywhere}
+  .lang-sub{display:block;font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+  .lang-arrow{align-self:center;font-size:1.5rem;font-weight:800;color:var(--accent)}
+  button.lang-side{border:2px solid transparent;font:inherit;color:var(--ink);cursor:pointer;width:100%}
+  button.lang-side:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .lang-change{
+    display:inline-block;margin-top:6px;font-size:.78rem;font-weight:700;color:var(--accent);
+    border:1px solid var(--accent);border-radius:999px;padding:2px 10px;background:var(--surface);
+  }
+  .lang-switch-panel{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px}
+  .lang-switch-title{font-size:.92rem;font-weight:700;margin:0 0 4px}
+  .lang-switch-note{font-size:.82rem;color:var(--muted);margin:0 0 10px}
+
+  .stage{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px 18px;margin:0 0 16px;min-height:170px;display:flex;flex-direction:column;justify-content:center;
+  }
+  .stage .who{font-size:.8rem;color:var(--muted);margin:0 0 6px;font-weight:600}
+  .stage .main-text{font-size:1.7rem;font-weight:700;line-height:1.4;margin:0;overflow-wrap:anywhere}
+  .stage .orig-text{font-size:1.02rem;color:var(--muted);margin:10px 0 0;overflow-wrap:anywhere}
+  .stage .placeholder{color:var(--muted);font-size:1.05rem;margin:0}
+  .talk-zone{text-align:center;margin:4px 0 18px}
+  .talk-btn{
+    width:132px;height:132px;border-radius:50%;border:none;cursor:pointer;
+    background:var(--accent);color:var(--accent-ink);
+    font:inherit;font-weight:800;font-size:1.05rem;line-height:1.5;
+    box-shadow:0 6px 22px rgba(0,0,0,.22);touch-action:none;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  }
+  .hold-hint{
+    font-size:.92rem;font-weight:600;color:var(--ink);
+    background:var(--accent-soft);border:1px solid var(--line);border-radius:12px;
+    padding:10px 14px;margin:14px auto 0;max-width:520px;line-height:1.6;
+  }
+  .talk-btn.recording{background:var(--danger);color:#fff;animation:pulse 1.2s ease-in-out infinite}
+  .talk-btn:disabled{opacity:.4;box-shadow:none;animation:none}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+  @media (prefers-reduced-motion: reduce){.talk-btn.recording{animation:none}}
+  .interim{min-height:1.6em;color:var(--muted);font-size:1rem;margin:10px 0 0}
+  .status-line{font-size:.88rem;color:var(--muted);margin:6px 0 0}
+  .text-row{display:flex;gap:10px}
+  .text-row input{
+    flex:1;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;
+    background:var(--surface);color:var(--ink);min-width:0;
+  }
+  .log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .log li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface2)}
+  .log li.mine{background:var(--accent-soft)}
+  .log .meta{font-size:.75rem;color:var(--muted);margin:0 0 3px}
+  .log .t{font-size:1.05rem;font-weight:600;margin:0;overflow-wrap:anywhere}
+  .log .o{font-size:.9rem;color:var(--muted);margin:2px 0 0;overflow-wrap:anywhere}
+  .log .replay{margin-top:6px}
+  .phrase-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+  .phrase-btn{
+    border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:12px;
+    padding:10px 12px;font:inherit;cursor:pointer;text-align:left;min-height:58px;line-height:1.35;
+  }
+  .phrase-btn .phrase-ja{display:block;font-weight:700;font-size:1rem}
+  .phrase-btn .phrase-en{display:block;font-size:.78rem;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+  .phrase-btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+  .phrase-btn:disabled{opacity:.45;cursor:not-allowed}
+  .phrase-preview{
+    border:2px solid var(--accent);border-radius:12px;padding:14px;margin-top:14px;background:var(--surface2);
+  }
+  .phrase-preview h3{margin:0 0 6px;font-size:1rem}
+  .phrase-preview p{margin:0;font-size:1.02rem;line-height:1.65;overflow-wrap:anywhere;white-space:pre-line}
+  .phrase-preview .btn-row{margin-top:12px}
+  .log-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  .log-head h2{margin:0}
+  .log-save-status{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+  .empty{color:var(--muted);font-size:.92rem}
+  .settings label.flabel{margin-top:16px}
+  select{
+    width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;
+    background:var(--surface);color:var(--ink);
+  }
+  input[type="range"]{width:100%;min-height:36px;accent-color:var(--accent)}
+  .slider-row{display:flex;align-items:center;gap:10px}
+  .slider-row output{font-variant-numeric:tabular-nums;font-weight:700;min-width:4.5em;text-align:right;font-size:.92rem}
+  .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .presets button{
+    border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;
+    padding:6px 14px;font:inherit;font-size:.85rem;cursor:pointer;min-height:40px;
+  }
+  .presets button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .switch-row{display:flex;align-items:center;gap:12px;margin-top:18px}
+  .switch-row input[type="checkbox"]{width:26px;height:26px;accent-color:var(--accent)}
+  .switch-row label{font-weight:600;font-size:.95rem}
+  .wakelock-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:.88rem}
+  .wakelock-row .wl-status{display:inline-flex;gap:6px;align-items:center;font-weight:600}
+  .reconnect-status{font-size:.88rem;font-weight:600;color:var(--warn-ink);background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:10px;padding:8px 12px;margin:12px 0 0}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  details.card summary{cursor:pointer;font-weight:700;font-size:1.0rem;min-height:44px;display:flex;align-items:center}
+  details.card ol{margin:8px 0 4px;padding-left:1.3em;font-size:.92rem}
+  details.card li{margin:5px 0}
+  code{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.88em;overflow-wrap:anywhere}
+  .foot{color:var(--muted);font-size:.8rem;text-align:center;margin-top:8px}
+
+  /* ===== compact one-screen layout (2026-12-27) ===== */
+  .wrap{padding:8px 10px 16px}
+  h1{font-size:1.05rem;margin:2px 0 0}
+  h1 span{font-size:.78rem !important;color:var(--muted);font-weight:600}
+  .ver-line{font-size:.72rem;color:var(--muted);margin:2px 0 6px}
+  .card{padding:10px 12px;margin:0 0 8px;border-radius:12px}
+  .card h2{font-size:.95rem;margin:0 0 6px}
+  label.flabel{margin:8px 0 4px;font-size:.8rem}
+  .lang-select{padding:8px 10px;font-size:1rem;min-height:44px}
+  .btn.block{margin-top:8px}
+  .btn{min-height:44px;padding:8px 14px}
+  .hint{font-size:.78rem;margin:6px 0 0;line-height:1.45}
+  .chips{gap:5px;margin:0 0 8px}
+  .chip{padding:3px 8px;font-size:.7rem}
+  details.note{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:6px 12px;margin:0 0 8px;font-size:.8rem}
+  details.note.warn{border-color:#e8a33d}
+  details.note summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;font-size:.82rem}
+  details.note .hint{font-size:.8rem}
+  .banner{padding:8px 12px;margin:0 0 8px;font-size:.85rem}
+  /* call view */
+  .lang-bar{top:4px;padding:6px 8px;margin:0 0 8px;gap:6px;border-radius:12px}
+  .lang-side{padding:4px 4px}
+  .lang-who{font-size:.7rem}
+  .lang-name{font-size:clamp(1.05rem,5vw,1.4rem);line-height:1.25;margin:0}
+  .lang-sub{display:none}
+  .lang-change{margin-top:2px;font-size:.68rem;padding:0 8px}
+  .lang-arrow{font-size:1.1rem}
+  .room-code{font-size:1.05rem;letter-spacing:.12em;word-break:break-all}
+  .room-head{gap:6px}
+  .presence{font-size:.82rem}
+  .btn-row{margin-top:8px;gap:8px}
+  .wakelock-row{margin-top:6px;padding-top:6px;font-size:.78rem}
+  .stage{padding:10px 12px;margin:0 0 8px;min-height:96px;max-height:30dvh;overflow-y:auto}
+  .stage .main-text{font-size:1.35rem;line-height:1.35}
+  .stage .orig-text{font-size:.92rem;margin:6px 0 0}
+  .stage .placeholder{font-size:.88rem}
+  .talk-zone{margin:0 0 8px}
+  .talk-btn{width:104px;height:104px;font-size:.95rem}
+  .hold-hint{display:none}
+  .interim{min-height:1.3em;font-size:.92rem;margin:6px 0 0}
+  .status-line{font-size:.78rem;margin:2px 0 0}
+  details.fold{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:6px 12px;margin:0 0 8px}
+  details.fold summary{cursor:pointer;font-weight:700;font-size:.92rem;min-height:36px;display:flex;align-items:center}
+  details.fold .phrase-grid{margin-top:6px}
+  .phrase-btn{min-height:48px;padding:8px 10px}
+  .log{max-height:40dvh;overflow-y:auto}
+  .foot{font-size:.68rem;margin-top:4px}
+  @media (max-height:700px){
+    .talk-btn{width:88px;height:88px}
+    .stage{min-height:72px}
+    .stage .main-text{font-size:1.15rem}
+  }
+
+  /* call view: hide header/notes so controls fit one screen */
+  body:has(#callView:not(.hidden)) h1,
+  body:has(#callView:not(.hidden)) .ver-line,
+  body:has(#callView:not(.hidden)) .wrap>details.note,
+  body:has(#callView:not(.hidden)) .chips{display:none}
+
+  /* one-screen priority (2026-12-27) */
+  .wrap{padding:8px 10px 12px}
+  h1{font-size:1.05rem;margin:2px 0}
+  .card{padding:10px;margin:0 0 8px}
+  .card h2{font-size:.95rem;margin:0 0 6px}
+  .hint{font-size:.75rem;margin:4px 0 0}
+  .btn{min-height:42px;padding:8px 12px}
+  .btn.block{margin-top:8px;font-size:.95rem}
+  label.flabel{margin:8px 0 4px;font-size:.8rem}
+  select.lang-select,.lang-select{min-height:42px;padding:8px;font-size:1rem}
+  details.note,details.fold{margin:0 0 6px;padding:8px 10px;font-size:.8rem}
+  .room-code{font-size:1.15rem;letter-spacing:.12em}
+  .stage{min-height:84px;max-height:26dvh}
+  .talk-btn{width:96px;height:96px}
+  @media (max-height:720px){.talk-btn{width:80px;height:80px}.stage{min-height:64px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+    <div class="lang-bar hidden" id="langBar" aria-live="polite" aria-label="言語 / Languages">
+      <button type="button" class="lang-side mine" id="myLangBtn" aria-haspopup="true" aria-expanded="false" aria-controls="langSwitchPanel" aria-label="あなたの言語を変更 / Change your language">
+        <span class="lang-who" id="myLangWho">あなた</span>
+        <span class="lang-name" id="myLangName" dir="auto">🇯🇵 日本語</span>
+        <span class="lang-sub" id="myLangSub">音声認識: ja-JP</span>
+        <span class="lang-change" id="langChangeHint">変更 / Change ▾</span>
+      </button>
+      <div class="lang-arrow" aria-hidden="true">⇄</div>
+      <div class="lang-side partner unknown" id="peerLangSide">
+        <span class="lang-who" id="peerLangWho">相手</span>
+        <span class="lang-name" id="peerLangName" dir="auto">未確定</span>
+        <span class="lang-sub" id="peerLangSub">相手の参加待ち</span>
+      </div>
+      <div class="lang-switch-panel hidden" id="langSwitchPanel">
+        <p class="lang-switch-title">あなたの言語を切り替える / Switch your language</p>
+        <p class="lang-switch-note">退出しなくても切り替えられます。切り替えると相手の画面の言語表示にもすぐ反映されます。<br>
+        Switch without leaving the room. Your partner's language display updates right away.</p>
+        <label class="flabel" for="langSelectSwitch" style="margin-top:0">Choose your language</label>
+        <select class="lang-select" id="langSelectSwitch" aria-label="Choose your language"></select>
+      </div>
+    </div>
+
+  <h1>World Call <span style="font-size:.95rem">— リアルタイム翻訳通話 / Real-time Voice Translator</span></h1>
+<p class="ver-line"><strong>2人用・公開版 v11</strong>（発行コード16文字＋利用期限付き）／版 2026-12-27-32lang-v11-2person</p>
+<details class="note warn">
+<summary>⚠ ご利用前の注意 / Please note（タップで開く）</summary>
+<p class="hint" style="margin:4px 0 6px">・6桁数字の画面が出たら古い版です。ページを再読み込みしてください。<br>
+・iPhone/iPadはブラウザの音声認識に対応していないため、音声で話す側はできません。字幕・読み上げの受信と、テキスト送信・定型フレーズ送信はできます。<br>
+・Androidで話して参加する場合は、Chromeで直接開いてください。LINEやアプリ内ブラウザでは聞き取れない場合があります。<br>
+・iPhone/iPad cannot use browser speech recognition, so speaking by voice is unavailable; subtitles, read-aloud, text and preset phrases work. On Android, please open in Chrome directly; in-app browsers may not hear you.</p>
+</details>
+
+  <details class="note"><summary>使い方・対応言語・仕組み / How it works</summary>
+  <p class="hint">押し続けて話す（長押しトーク） → 翻訳（端末内を優先し、使えない場合はWeb翻訳） → 相手の端末で読み上げ。対応32言語：日本語・英語・中国語（簡体字・繁体字）・韓国語・ベトナム語・タイ語・イタリア語・フランス語・スペイン語・ドイツ語・ロシア語・ポルトガル語・ウクライナ語・オランダ語・ポーランド語・アラビア語・ペルシア語・トルコ語・ヘブライ語・ヒンディー語・インドネシア語・ウルドゥー語・タガログ語・ミャンマー語・クメール語・ネパール語・ベンガル語・マレー語・スワヒリ語・タミル語・テルグ語。専用サーバーを持たないP2P接続の公開版です（接続の取り次ぎに公開MQTTリレーを使い、直接接続できない場合は発言もその中継経由で届きます。ルームコードを知っている人は参加できるため、機密性の高い内容には使わないでください）。<br>
+  Hold to talk → translation (on-device first, web translation as fallback) → spoken aloud on your partner's device. 32 languages: Japanese, English, Chinese (Simplified & Traditional), Korean, Vietnamese, Thai, Italian, French, Spanish, German, Russian, Portuguese, Ukrainian, Dutch, Polish, Arabic, Persian, Turkish, Hebrew, Hindi, Indonesian, Urdu, Tagalog, Burmese, Khmer, Nepali, Bengali, Malay, Swahili, Tamil, Telugu. P2P edition with no app server (a public MQTT relay introduces the two devices, and if a direct connection cannot be established, messages are delivered through that relay instead. Anyone who knows the room code can join, so do not use it for confidential content).</p></details>
+
+  <details class="note" style="display:none"><summary>診断表示 / Diagnostics（通常は開かなくてOK）</summary><div class="chips" aria-label="対応状況 / Capability status">
+    <span class="chip"><span class="dot wait" id="dotSR"></span><span id="chipSR">音声認識 / Speech: …</span></span>
+    <span class="chip"><span class="dot wait" id="dotTR"></span><span id="chipTR">翻訳 / Translation: …</span></span>
+    <span class="chip"><span class="dot wait" id="dotP2P"></span><span id="chipP2P">接続 / Connection: 未接続</span></span>
+    <span class="chip"><span class="dot wait" id="dotWL"></span><span id="chipWL">画面スリープ防止 / Wake Lock: —</span></span>
+  </div></details>
+
+  <details class="note" id="webNote">
+    <summary>Web翻訳についての注意 / About web translation</summary>
+    <p class="hint" style="margin:4px 0 6px">
+    端末内翻訳が使えない環境では、自動で<strong>Web翻訳</strong>に切り替わります。その場合、翻訳する文は外部の無料翻訳サービス（MyMemory／Google翻訳）に送られます。機密性の高い内容は送らないでください。また、無料サービスには1日の利用上限（無料枠）があり、上限に達すると翻訳できず原文のまま届くことがあります。<br>
+    When on-device translation is unavailable, this page automatically falls back to <strong>web translation</strong>. In that case, the text to be translated is sent to external free translation services (MyMemory / Google Translate). Please do not send confidential content. Free services have a daily quota — if the quota is reached, translation may fail and the original text will be delivered as-is.</p>
+  </details>
+
+  <div class="banner" id="banner" role="alert">
+    <button type="button" id="bannerClose" aria-label="閉じる / Close">×</button>
+    <span id="bannerText"></span>
+  </div>
+
+  <!-- ============ SETUP ============ -->
+  <section id="setupView">
+    <div class="card">
+      <h2>1. あなたの言語 / Your language</h2>
+      <label class="flabel" for="langSelectSetup" style="margin-top:0">Choose your language</label>
+      <select class="lang-select" id="langSelectSetup" aria-label="Choose your language"></select>
+      <p class="hint">プルダウンから自分の言語を選んでください（全32言語、地域ごとにグループ表示）。2人がそれぞれ自分の言語を選ぶと、互いの言語に自動で翻訳されます。通話中も退出せずに、画面上部の自分の言語をタップしてプルダウンで切り替えられます。<br>
+      Pick your language from the dropdown (32 languages, grouped by region). Each person picks their own language; messages are translated both ways automatically. You can also switch during the call — tap your language at the top of the call screen and use the dropdown, no need to leave.</p>
+
+      <h2 style="margin-top:22px">2. ルーム / Room</h2>
+      <label class="flabel" for="expirySelect">利用期限 / Expiry</label>
+      <select class="lang-select" id="expirySelect" aria-label="利用期限 / Expiry">
+        <option value="1">1時間 / 1 hour</option>
+        <option value="3" selected>3時間 / 3 hours</option>
+        <option value="24">24時間 / 24 hours</option>
+      </select>
+      <button type="button" class="btn primary block" id="createBtn">ルームを作る（発行コード＋期限付き）/ Create a room</button>
+      <label class="flabel" for="joinCode">コードで参加 / Join with a code</label>
+      <div class="code-row">
+        <input class="code-input" id="joinCode" autocomplete="off" maxlength="32" placeholder="16文字の発行コード" aria-label="発行コード / Room code" style="text-transform:uppercase">
+        <button type="button" class="btn primary" id="joinBtn">参加 / Join</button>
+      </div>
+      <p class="hint">2人用です。英数字16文字の発行コードと利用期限付きです。招待リンクを相手に送ると、相手はリンクを開くだけで参加できます。期限を過ぎると入室できません。<br>
+      For two people. Rooms use a 16-character issued code with an expiry. Send the invite link; your partner just opens it to join. Expired rooms cannot be joined.</p>
+    </div>
+  </section>
+
+  <!-- ============ CALL ============ -->
+  <section id="callView" class="hidden">
+    <div class="card">
+      <div class="room-head">
+        <div>
+          <div style="font-size:.8rem;color:var(--muted)">ルームコード / Room code</div>
+          <div class="room-code" id="roomCodeLabel">------</div>
+          <div style="font-size:.85rem;color:var(--muted)" id="roomExpiryLabel"></div>
+        </div>
+        <div class="presence"><span class="dot wait" id="peerDot"></span><span id="peerLabel">相手を待っています… / Waiting for partner…</span></div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn small" id="copyInviteBtn">招待リンクをコピー / Copy invite link</button>
+        <button type="button" class="btn small" id="leaveBtn">退出 / Leave</button>
+      </div>
+      <div class="wakelock-row" style="display:none">
+        <span class="wl-status"><span class="dot wait" id="dotWL2"></span><span id="wakeLockLabel">画面スリープ防止 / Wake Lock: —</span></span>
+      </div>
+      <p class="reconnect-status hidden" id="reconnectStatus" role="status"></p>
+    </div>
+
+    <div class="stage" aria-live="polite">
+      <p class="who" id="stageWho"></p>
+      <p class="placeholder" id="stagePlaceholder">発言がここに表示されます。あなたの言語の文が大きく、相手の言語の文が小さく表示されます。<br>Messages appear here — text in your language is shown large, and the other language smaller.</p>
+      <p class="main-text hidden" id="stageMain" dir="auto"></p>
+      <p class="orig-text hidden" id="stageOrig" dir="auto"></p>
+    </div>
+
+    <div class="talk-zone">
+      <button type="button" class="talk-btn" id="talkBtn" aria-label="押し続けて話す / Hold to talk">押し続けて<br>話す</button>
+      <p class="hold-hint" id="holdHint">ボタンを押し続けている間だけ録音します。離すと送信されます<br>Hold the button to talk. Release to send.</p>
+      <p class="interim" id="interim" aria-live="polite" dir="auto"></p>
+      <p class="status-line" id="talkStatus">ボタンを押し続けている間だけ録音します。離すと送信されます / Hold the button to talk. Release to send.</p>
+    </div>
+
+    <details class="fold" id="phraseFold">
+      <summary>不動産の定型フレーズ / Real estate phrases</summary>
+      <p class="hint" style="margin-top:0">ボタンをタップすると説明文が表示されます。内容を確認して「送る」を押すと、相手の言語に翻訳されて相手の端末で読み上げられます。<br>
+      Tap a button to preview the explanation. Press “Send” and it is translated into your partner's language and read aloud on their device.</p>
+      <div class="phrase-grid" id="phraseGrid"></div>
+      <div class="phrase-preview hidden" id="phrasePreview" aria-live="polite">
+        <h3 id="phrasePreviewTitle"></h3>
+        <p id="phrasePreviewText" dir="auto"></p>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="phraseSendBtn">この文を送る / Send this</button>
+          <button type="button" class="btn" id="phraseCancelBtn">やめる / Cancel</button>
+        </div>
+      </div>
+      <p class="hint">定型文は一般的な説明です。金額・期間など個別の条件は、契約書面で確認してください。<br>
+      These are general explanations. Please confirm amounts, periods, and other specific terms in the contract documents.</p>
+    </details>
+
+    <div class="card" style="padding:8px 10px">
+      <div class="text-row">
+        <input id="textInput" type="text" autocomplete="off" dir="auto" placeholder="ここに入力して送信 / Type here and send">
+        <button type="button" class="btn primary" id="textSendBtn">送信 / Send</button>
+      </div>
+    </div>
+
+    <details class="fold" id="logFold">
+      <summary>会話ログ / Conversation log</summary>
+      <div class="btn-row" style="margin:4px 0 6px">
+        <button type="button" class="btn small" id="saveLogBtn" disabled>ログを保存 / Save log (.txt)</button>
+      </div>
+      <p class="log-save-status" id="logSaveStatus" aria-live="polite">発言があると保存できるようになります。ページを閉じる前に保存してください。保存はこの端末へのダウンロードで、サーバーには送られません。<br>
+      Saving becomes available once there are messages. Please save before closing this page. The file is downloaded to this device only.</p>
+      <p class="empty" id="logEmpty">まだ発言がありません。</p>
+      <ul class="log" id="logList"></ul>
+    </details>
+
+    <details class="fold settings" id="voiceFold">
+      <summary>声の設定 / Voice settings</summary>
+      <p class="hint" style="margin-top:0">相手の発言（あなたの言語への訳文）を読み上げる声です。Settings for the voice that reads your partner's messages aloud.</p>
+
+      <label class="flabel" for="voiceSelect">声 / Voice</label>
+      <select id="voiceSelect"></select>
+
+      <label class="flabel" for="rateRange">速さ / Speed</label>
+      <div class="slider-row">
+        <input type="range" id="rateRange" min="0.5" max="2" step="0.05" value="1">
+        <output id="rateOut">1.00×</output>
+      </div>
+
+      <label class="flabel" for="pitchRange">声の高さ / Pitch</label>
+      <div class="slider-row">
+        <input type="range" id="pitchRange" min="0.5" max="2" step="0.05" value="1">
+        <output id="pitchOut">標準 1.00×</output>
+      </div>
+      <div class="presets" id="pitchPresets">
+        <button type="button" data-pitch="0.5">かなり低く</button>
+        <button type="button" data-pitch="0.8">低め</button>
+        <button type="button" data-pitch="1" aria-pressed="true">標準</button>
+        <button type="button" data-pitch="1.25">高め</button>
+        <button type="button" data-pitch="1.6">かなり高く</button>
+      </div>
+
+      <div class="switch-row">
+        <input type="checkbox" id="autoRead" checked>
+        <label for="autoRead">受信したら自動で読み上げる / Auto-read incoming messages</label>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn" id="testVoiceBtn">テスト音声 / Test voice</button>
+      </div>
+    </details>
+  </section>
+
+  <p class="foot">World Call — リアルタイム翻訳通話（32言語対応・不動産定型フレーズ・会話ログ保存付き） — P2P (WebRTC) ＋ 中継フォールバック（公開MQTTリレー） ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br><span id="appVersion"></span></p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- state ---------- */
+  /* Supported languages (32). Internal codes:
+     ja/en/zh-CN/zh-TW/ko/vi/th/it/fr/es/de/ru/pt/ar/fa/tr/he/hi/id/
+     ur/tl/my/km/ne/bn/uk/nl/pl/ms/sw/ta/te.
+     The legacy code "zh" (saved sessions / older partners) is normalized
+     to "zh-CN" everywhere via normalizeLang().
+     speech = BCP-47 for speech recognition & TTS
+     web    = code for MyMemory / Google web translation
+     device = code for Chrome on-device Translator API */
+  var LANGS = {
+    ja: { name:"日本語", speech:"ja-JP", web:"ja", device:"ja",
+          hold:"押し続けて<br>話す", recording:"録音中…<br>離すと送信",
+          you:"あなた", partner:"相手",
+          test:"テストです。この声で相手の発言を読み上げます。" },
+    en: { name:"English", speech:"en-US", web:"en", device:"en",
+          hold:"Hold<br>to talk", recording:"Recording…<br>Release to send",
+          you:"You", partner:"Partner",
+          test:"This is a test. Your partner's messages will be read in this voice." },
+    "zh-CN": { name:"简体中文", speech:"zh-CN", web:"zh-CN", device:"zh",
+          hold:"按住<br>说话", recording:"录音中…<br>松开发送",
+          you:"你", partner:"对方",
+          test:"这是测试。对方的话会用这个声音朗读。" },
+    "zh-TW": { name:"繁體中文", speech:"zh-TW", web:"zh-TW", device:"zh",
+          hold:"按住<br>說話", recording:"錄音中…<br>放開送出",
+          you:"你", partner:"對方",
+          test:"這是測試。對方的話會用這個聲音朗讀。" },
+    ko: { name:"한국어", speech:"ko-KR", web:"ko", device:"ko",
+          hold:"누르고<br>말하기", recording:"녹음 중…<br>놓으면 전송",
+          you:"나", partner:"상대방",
+          test:"테스트입니다. 상대방의 말을 이 목소리로 읽어 드립니다." },
+    vi: { name:"Tiếng Việt", speech:"vi-VN", web:"vi", device:"vi",
+          hold:"Giữ để<br>nói", recording:"Đang ghi…<br>Thả ra để gửi",
+          you:"Bạn", partner:"Đối phương",
+          test:"Đây là bản thử. Lời của đối phương sẽ được đọc bằng giọng này." },
+    th: { name:"ภาษาไทย", speech:"th-TH", web:"th", device:"th",
+          hold:"กดค้าง<br>เพื่อพูด", recording:"กำลังบันทึก…<br>ปล่อยเพื่อส่ง",
+          you:"คุณ", partner:"คู่สนทนา",
+          test:"นี่คือเสียงทดสอบ ข้อความของคู่สนทนาจะถูกอ่านด้วยเสียงนี้" },
+    it: { name:"Italiano", speech:"it-IT", web:"it", device:"it",
+          hold:"Tieni premuto<br>per parlare", recording:"Registrazione…<br>Rilascia per inviare",
+          you:"Tu", partner:"Interlocutore",
+          test:"Questa è una prova. I messaggi del tuo interlocutore saranno letti con questa voce." },
+    fr: { name:"Français", speech:"fr-FR", web:"fr", device:"fr",
+          hold:"Maintenir<br>pour parler", recording:"Enregistrement…<br>Relâcher pour envoyer",
+          you:"Vous", partner:"Interlocuteur",
+          test:"Ceci est un test. Les messages de votre interlocuteur seront lus avec cette voix." },
+    es: { name:"Español", speech:"es-ES", web:"es", device:"es",
+          hold:"Mantén<br>para hablar", recording:"Grabando…<br>Suelta para enviar",
+          you:"Tú", partner:"Interlocutor",
+          test:"Esto es una prueba. Los mensajes de tu interlocutor se leerán con esta voz." },
+    de: { name:"Deutsch", speech:"de-DE", web:"de", device:"de",
+          hold:"Halten<br>zum Sprechen", recording:"Aufnahme…<br>Loslassen zum Senden",
+          you:"Du", partner:"Gegenüber",
+          test:"Dies ist ein Test. Die Nachrichten deines Gegenübers werden mit dieser Stimme vorgelesen." },
+    ru: { name:"Русский", speech:"ru-RU", web:"ru", device:"ru",
+          hold:"Удерживайте<br>и говорите", recording:"Запись…<br>Отпустите, чтобы отправить",
+          you:"Вы", partner:"Собеседник",
+          test:"Это тест. Сообщения собеседника будут озвучены этим голосом." },
+    pt: { name:"Português", speech:"pt-BR", web:"pt", device:"pt",
+          hold:"Segure<br>para falar", recording:"Gravando…<br>Solte para enviar",
+          you:"Você", partner:"Interlocutor",
+          test:"Isto é um teste. As mensagens do seu interlocutor serão lidas com esta voz." },
+    ar: { name:"العربية", speech:"ar-SA", web:"ar", device:"ar",
+          hold:"اضغط مطولاً<br>للتحدث", recording:"جارٍ التسجيل…<br>اترك للإرسال",
+          you:"أنت", partner:"الطرف الآخر",
+          test:"هذا اختبار. ستتم قراءة رسائل الطرف الآخر بهذا الصوت." },
+    fa: { name:"فارسی", speech:"fa-IR", web:"fa", device:"fa",
+          hold:"نگه دارید<br>و صحبت کنید", recording:"در حال ضبط…<br>رها کنید تا ارسال شود",
+          you:"شما", partner:"طرف مقابل",
+          test:"این یک آزمایش است. پیام‌های طرف مقابل با این صدا خوانده می‌شوند." },
+    tr: { name:"Türkçe", speech:"tr-TR", web:"tr", device:"tr",
+          hold:"Basılı tut<br>ve konuş", recording:"Kaydediliyor…<br>Göndermek için bırak",
+          you:"Sen", partner:"Karşı taraf",
+          test:"Bu bir testtir. Karşı tarafın mesajları bu sesle okunacak." },
+    he: { name:"עברית", speech:"he-IL", web:"he", device:"he",
+          hold:"לחץ והחזק<br>כדי לדבר", recording:"מקליט…<br>שחרר כדי לשלוח",
+          you:"אני", partner:"הצד השני",
+          test:"זהו מבחן. הודעות הצד השני ייקראו בקול זה." },
+    hi: { name:"हिन्दी", speech:"hi-IN", web:"hi", device:"hi",
+          hold:"दबाकर रखें<br>और बोलें", recording:"रिकॉर्ड हो रहा है…<br>भेजने के लिए छोड़ें",
+          you:"आप", partner:"दूसरा व्यक्ति",
+          test:"यह एक परीक्षण है। दूसरे व्यक्ति के संदेश इस आवाज़ में पढ़े जाएंगे।" },
+    id: { name:"Bahasa Indonesia", speech:"id-ID", web:"id", device:"id",
+          hold:"Tahan<br>untuk bicara", recording:"Merekam…<br>Lepaskan untuk mengirim",
+          you:"Anda", partner:"Lawan bicara",
+          test:"Ini adalah tes. Pesan lawan bicara Anda akan dibacakan dengan suara ini." },
+    ur: { name:"اردو", speech:"ur-PK", web:"ur", device:"ur",
+          hold:"دبائے رکھیں<br>اور بولیں", recording:"ریکارڈنگ…<br>بھیجنے کے لیے چھوڑیں",
+          you:"آپ", partner:"دوسرا فریق",
+          test:"یہ ایک ٹیسٹ ہے۔ دوسرے فریق کے پیغامات اس آواز میں پڑھے جائیں گے۔" },
+    tl: { name:"Tagalog", speech:"fil-PH", web:"tl", device:"tl",
+          hold:"Hawakan at<br>magsalita", recording:"Nagre-record…<br>Bitawan para ipadala",
+          you:"Ikaw", partner:"Kausap",
+          test:"Ito ay isang pagsubok. Babasahin sa boses na ito ang mga mensahe ng kausap mo." },
+    my: { name:"မြန်မာ", speech:"my-MM", web:"my", device:"my",
+          hold:"ဖိထားပြီး<br>ပြောပါ", recording:"အသံသွင်းနေသည်…<br>ပို့ရန် လွှတ်ပါ",
+          you:"သင်", partner:"တစ်ဖက်လူ",
+          test:"ဒါက စမ်းသပ်မှုပါ။ တစ်ဖက်လူရဲ့ စကားတွေကို ဒီအသံနဲ့ ဖတ်ပြပါမယ်။" },
+    km: { name:"ខ្មែរ", speech:"km-KH", web:"km", device:"km",
+          hold:"សង្កត់ឱ្យជាប់<br>ហើយនិយាយ", recording:"កំពុងថត…<br>លែងដើម្បីផ្ញើ",
+          you:"អ្នក", partner:"ភាគីម្ខាងទៀត",
+          test:"នេះជាការសាកល្បង។ សាររបស់ភាគីម្ខាងទៀតនឹងត្រូវបានអានដោយសំឡេងនេះ។" },
+    ne: { name:"नेपाली", speech:"ne-NP", web:"ne", device:"ne",
+          hold:"थिचिराखेर<br>बोल्नुहोस्", recording:"रेकर्ड हुँदैछ…<br>पठाउन छोड्नुहोस्",
+          you:"तपाईं", partner:"अर्को व्यक्ति",
+          test:"यो परीक्षण हो। अर्को व्यक्तिका सन्देशहरू यो आवाजमा पढिनेछन्।" },
+    bn: { name:"বাংলা", speech:"bn-BD", web:"bn", device:"bn",
+          hold:"চেপে ধরে<br>বলুন", recording:"রেকর্ড হচ্ছে…<br>পাঠাতে ছেড়ে দিন",
+          you:"আপনি", partner:"অপর পক্ষ",
+          test:"এটি একটি পরীক্ষা। অপর পক্ষের বার্তা এই কণ্ঠে পড়া হবে।" },
+    uk: { name:"Українська", speech:"uk-UA", web:"uk", device:"uk",
+          hold:"Утримуйте<br>і говоріть", recording:"Запис…<br>Відпустіть, щоб надіслати",
+          you:"Ви", partner:"Співрозмовник",
+          test:"Це тест. Повідомлення співрозмовника будуть озвучені цим голосом." },
+    nl: { name:"Nederlands", speech:"nl-NL", web:"nl", device:"nl",
+          hold:"Houd ingedrukt<br>en spreek", recording:"Opname…<br>Laat los om te verzenden",
+          you:"Jij", partner:"Gesprekspartner",
+          test:"Dit is een test. De berichten van je gesprekspartner worden met deze stem voorgelezen." },
+    pl: { name:"Polski", speech:"pl-PL", web:"pl", device:"pl",
+          hold:"Przytrzymaj<br>i mów", recording:"Nagrywanie…<br>Puść, aby wysłać",
+          you:"Ty", partner:"Rozmówca",
+          test:"To jest test. Wiadomości rozmówcy będą odczytywane tym głosem." },
+    ms: { name:"Bahasa Melayu", speech:"ms-MY", web:"ms", device:"ms",
+          hold:"Tekan dan tahan<br>untuk bercakap", recording:"Merakam…<br>Lepaskan untuk hantar",
+          you:"Anda", partner:"Rakan perbualan",
+          test:"Ini ialah ujian. Mesej rakan perbualan anda akan dibacakan dengan suara ini." },
+    sw: { name:"Kiswahili", speech:"sw-KE", web:"sw", device:"sw",
+          hold:"Shikilia<br>na uongee", recording:"Inarekodi…<br>Achia ili kutuma",
+          you:"Wewe", partner:"Mwenzako",
+          test:"Hii ni jaribio. Ujumbe wa mwenzako utasomwa kwa sauti hii." },
+    ta: { name:"தமிழ்", speech:"ta-IN", web:"ta", device:"ta",
+          hold:"அழுத்திப் பிடித்து<br>பேசுங்கள்", recording:"பதிவு செய்கிறது…<br>அனுப்ப விடுங்கள்",
+          you:"நீங்கள்", partner:"மற்றவர்",
+          test:"இது ஒரு சோதனை. மற்றவரின் செய்திகள் இந்தக் குரலில் படிக்கப்படும்." },
+    te: { name:"తెలుగు", speech:"te-IN", web:"te", device:"te",
+          hold:"నొక్కి పట్టుకుని<br>మాట్లాడండి", recording:"రికార్డ్ అవుతోంది…<br>పంపడానికి వదలండి",
+          you:"మీరు", partner:"అవతలి వ్యక్తి",
+          test:"ఇది ఒక పరీక్ష. అవతలి వ్యక్తి సందేశాలు ఈ గొంతుతో చదవబడతాయి." }
+  };
+  /* Legacy sessions / older partners may still send "zh": treat as Simplified. */
+  function normalizeLang(code){ return code === "zh" ? "zh-CN" : code; }
+  function langOf(code){ return LANGS[normalizeLang(code)] || LANGS.en; }
+  var LANG_META = {
+    ja: { flag:"🇯🇵", recog:"音声認識", unknown:"未確定", waiting:"相手の参加待ち" },
+    en: { flag:"🇬🇧", recog:"Speech", unknown:"Unknown yet", waiting:"Waiting for partner" },
+    "zh-CN": { flag:"🇨🇳", recog:"语音识别", unknown:"尚未确定", waiting:"等待对方加入" },
+    "zh-TW": { flag:"🇹🇼", recog:"語音辨識", unknown:"尚未確定", waiting:"等待對方加入" },
+    ko: { flag:"🇰🇷", recog:"음성 인식", unknown:"아직 미정", waiting:"상대방 참여 대기 중" },
+    vi: { flag:"🇻🇳", recog:"Nhận dạng giọng nói", unknown:"Chưa xác định", waiting:"Đang chờ đối phương" },
+    th: { flag:"🇹🇭", recog:"รู้จำเสียงพูด", unknown:"ยังไม่ทราบ", waiting:"กำลังรอคู่สนทนา" },
+    it: { flag:"🇮🇹", recog:"Riconoscimento vocale", unknown:"Non ancora noto", waiting:"In attesa dell'interlocutore" },
+    fr: { flag:"🇫🇷", recog:"Reconnaissance vocale", unknown:"Pas encore connu", waiting:"En attente de l'interlocuteur" },
+    es: { flag:"🇪🇸", recog:"Reconocimiento de voz", unknown:"Aún no se sabe", waiting:"Esperando al interlocutor" },
+    de: { flag:"🇩🇪", recog:"Spracherkennung", unknown:"Noch unbekannt", waiting:"Warten auf das Gegenüber" },
+    ru: { flag:"🇷🇺", recog:"Распознавание речи", unknown:"Пока неизвестно", waiting:"Ожидание собеседника" },
+    pt: { flag:"🇧🇷", recog:"Reconhecimento de voz", unknown:"Ainda desconhecido", waiting:"Aguardando o interlocutor" },
+    ar: { flag:"🇸🇦", recog:"التعرف على الصوت", unknown:"غير معروف بعد", waiting:"بانتظار الطرف الآخر" },
+    fa: { flag:"🇮🇷", recog:"تشخیص گفتار", unknown:"هنوز مشخص نیست", waiting:"در انتظار طرف مقابل" },
+    tr: { flag:"🇹🇷", recog:"Konuşma tanıma", unknown:"Henüz bilinmiyor", waiting:"Karşı taraf bekleniyor" },
+    he: { flag:"🇮🇱", recog:"זיהוי דיבור", unknown:"עדיין לא ידוע", waiting:"ממתין לצד השני" },
+    hi: { flag:"🇮🇳", recog:"आवाज़ पहचान", unknown:"अभी ज्ञात नहीं", waiting:"दूसरे व्यक्ति की प्रतीक्षा" },
+    id: { flag:"🇮🇩", recog:"Pengenalan suara", unknown:"Belum diketahui", waiting:"Menunggu lawan bicara" },
+    ur: { flag:"🇵🇰", recog:"آواز کی شناخت", unknown:"نامعلوم", waiting:"دوسرے فریق کا انتظار" },
+    tl: { flag:"🇵🇭", recog:"Pagkilala sa boses", unknown:"Hindi pa alam", waiting:"Naghihintay sa kausap" },
+    my: { flag:"🇲🇲", recog:"အသံမှတ်သားခြင်း", unknown:"မသိသေးပါ", waiting:"တစ်ဖက်လူကို စောင့်နေသည်" },
+    km: { flag:"🇰🇭", recog:"ការស្គាល់សំឡេង", unknown:"មិនទាន់ដឹង", waiting:"កំពុងរង់ចាំភាគីម្ខាងទៀត" },
+    ne: { flag:"🇳🇵", recog:"आवाज पहिचान", unknown:"अझै थाहा छैन", waiting:"अर्को व्यक्तिको प्रतीक्षा" },
+    bn: { flag:"🇧🇩", recog:"কণ্ঠ শনাক্তকরণ", unknown:"এখনো জানা নেই", waiting:"অপর পক্ষের অপেক্ষা" },
+    uk: { flag:"🇺🇦", recog:"Розпізнавання мовлення", unknown:"Поки невідомо", waiting:"Очікування співрозмовника" },
+    nl: { flag:"🇳🇱", recog:"Spraakherkenning", unknown:"Nog onbekend", waiting:"Wachten op gesprekspartner" },
+    pl: { flag:"🇵🇱", recog:"Rozpoznawanie mowy", unknown:"Jeszcze nie wiadomo", waiting:"Oczekiwanie na rozmówcę" },
+    ms: { flag:"🇲🇾", recog:"Pengecaman suara", unknown:"Belum diketahui", waiting:"Menunggu rakan perbualan" },
+    sw: { flag:"🇰🇪", recog:"Utambuzi wa sauti", unknown:"Bado haijulikani", waiting:"Inasubiri mwenzako" },
+    ta: { flag:"🇮🇳", recog:"குரல் அங்கீகாரம்", unknown:"இன்னும் தெரியவில்லை", waiting:"மற்றவருக்காகக் காத்திருக்கிறது" },
+    te: { flag:"🇮🇳", recog:"వాయిస్ గుర్తింపు", unknown:"ఇంకా తెలియదు", waiting:"అవతలి వ్యక్తి కోసం వేచి ఉంది" }
+  };
+  function metaOf(code){ return LANG_META[normalizeLang(code)] || LANG_META.en; }
+  /* Japanese / English names shown next to the native name in the dropdowns,
+     so either side can recognize every option. */
+  var LANG_LABELS = {
+    ja:{ ja:"日本語", en:"Japanese" }, en:{ ja:"英語", en:"English" },
+    "zh-CN":{ ja:"中国語（簡体字）", en:"Chinese (Simplified)" },
+    "zh-TW":{ ja:"中国語（繁体字）", en:"Chinese (Traditional)" },
+    ko:{ ja:"韓国語", en:"Korean" },
+    vi:{ ja:"ベトナム語", en:"Vietnamese" }, th:{ ja:"タイ語", en:"Thai" },
+    it:{ ja:"イタリア語", en:"Italian" }, fr:{ ja:"フランス語", en:"French" },
+    es:{ ja:"スペイン語", en:"Spanish" }, de:{ ja:"ドイツ語", en:"German" },
+    ru:{ ja:"ロシア語", en:"Russian" }, pt:{ ja:"ポルトガル語", en:"Portuguese" },
+    ar:{ ja:"アラビア語", en:"Arabic" }, fa:{ ja:"ペルシア語", en:"Persian" },
+    tr:{ ja:"トルコ語", en:"Turkish" }, he:{ ja:"ヘブライ語", en:"Hebrew" },
+    hi:{ ja:"ヒンディー語", en:"Hindi" }, id:{ ja:"インドネシア語", en:"Indonesian" },
+    ur:{ ja:"ウルドゥー語", en:"Urdu" }, tl:{ ja:"タガログ語", en:"Tagalog" },
+    my:{ ja:"ミャンマー語", en:"Burmese" }, km:{ ja:"クメール語", en:"Khmer" },
+    ne:{ ja:"ネパール語", en:"Nepali" }, bn:{ ja:"ベンガル語", en:"Bengali" },
+    uk:{ ja:"ウクライナ語", en:"Ukrainian" }, nl:{ ja:"オランダ語", en:"Dutch" },
+    pl:{ ja:"ポーランド語", en:"Polish" }, ms:{ ja:"マレー語", en:"Malay" },
+    sw:{ ja:"スワヒリ語", en:"Swahili" }, ta:{ ja:"タミル語", en:"Tamil" },
+    te:{ ja:"テルグ語", en:"Telugu" }
+  };
+  /* Dropdown grouping (optgroup): the original six first so existing users
+     find their language immediately, then the added languages by region. */
+  var LANG_GROUPS = [
+    { ja:"よく使う言語", en:"Common", codes:["ja","en","zh-CN","zh-TW","ko","vi","th"] },
+    { ja:"ヨーロッパ", en:"Europe", codes:["it","fr","es","de","ru","pt","uk","nl","pl"] },
+    { ja:"中東", en:"Middle East", codes:["ar","fa","tr","he"] },
+    { ja:"アジア", en:"Asia", codes:["hi","id","ur","tl","my","km","ne","bn","ms","ta","te"] },
+    { ja:"アフリカ", en:"Africa", codes:["sw"] }
+  ];
+  /* Big always-visible language bar on the call screen: my language on the
+     left, the partner's on the right. The partner side shows "unknown"
+     until a hello/utterance actually confirms it, so a guessed default is
+     never mistaken for the partner's real language. */
+  function updateLangBar(){
+    var myName = $("myLangName");
+    if (!myName) return;
+    var mine = langOf(myLang), myMeta = metaOf(myLang);
+    $("myLangWho").textContent = mine.you;
+    myName.textContent = myMeta.flag + " " + mine.name;
+    $("myLangSub").textContent = myMeta.recog + ": " + mine.speech;
+    $("peerLangWho").textContent = mine.partner;
+    if (peerLangConfirmed && LANGS[normalizeLang(peerLang)]){
+      var peer = langOf(peerLang);
+      $("peerLangName").textContent = metaOf(peerLang).flag + " " + peer.name;
+      $("peerLangSub").textContent = myMeta.recog + ": " + peer.speech;
+      $("peerLangSide").classList.remove("unknown");
+    } else {
+      $("peerLangName").textContent = myMeta.unknown;
+      $("peerLangSub").textContent = myMeta.waiting;
+      $("peerLangSide").classList.add("unknown");
+    }
+    // Keep both language dropdowns in sync with the current language.
+    ["langSelectSetup","langSelectSwitch"].forEach(function(id){
+      var sel = $(id);
+      if (sel && sel.options.length && sel.value !== myLang) sel.value = myLang;
+    });
+  }
+  var myLang = "ja";
+  var peerLang = "en";   // learned from the partner's "hello" once connected
+  var peerLangConfirmed = false; // true only after hello/utterance proves peerLang
+  var roomCode = null; var roomExpiresAt = 0;
+  var conn = null, connected = false;   // conn wraps the WebRTC data channel: conn.send(obj)
+  var mqttClient = null, pc = null, dc = null, sigTopic = null;
+  var myPid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var pendingIce = [], remoteDescSet = false, joinTimer = null, joinTries = 0, amHost = false;
+  var recognition = null, recording = false, finalText = "";
+  var holding = false, recognizing = false, restartTimer = null, suppressSend = false, holdError = null;
+  var msgSeq = 0;
+  var inRoom = false, intentionalLeave = false;
+  var wakeLock = null, wakeLockSupported = ("wakeLock" in navigator); // always on while in a room; no OFF toggle
+  var reconnectTimer = null, reconnectAttempts = 0, isReconnecting = false, watchdogTimer = null, hadConnected = false;
+  /* Relay fallback state: utterances go over the direct channel when it is
+     open, and over the MQTT signaling relay when it is not — or when no
+     acknowledgement comes back (half-open channel). Per-message ids prevent
+     duplicates when both paths deliver. */
+  var relayConnected = false, peerPresent = false, lastPeerSeen = 0;
+  var seenUtteranceIds = new Set(), pendingAcks = {}, lastSentId = null;
+  var heartbeatTimer = null, disconnectGraceTimer = null, lastRenegotiatePromptAt = 0;
+  var lastOfferAt = 0, lastJoinFrom = null, lastOfferSdp = null, lastAnswerSdp = null;
+  var lastPresenceState = "waiting", lastStageMine = null;
+  var conversationLog = []; // chronological entries for the "Save log" download
+  var selectedPhraseIndex = -1, phraseSending = false;
+  var SS_KEYS = { room: "twtc_room", role: "twtc_role", host: "twtc_host" };
+
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+  /* ---------- helpers ---------- */
+  function showBanner(msg){
+    $("bannerText").textContent = msg;
+    $("banner").classList.add("show");
+  }
+  $("bannerClose").addEventListener("click", function(){ $("banner").classList.remove("show"); });
+  function setChip(dotId, chipId, cls, text){
+    var d = $(dotId); d.className = "dot " + cls;
+    $(chipId).textContent = text;
+  }
+  function withTimeout(promise, ms){
+    return Promise.race([
+      promise,
+      new Promise(function(_, reject){ setTimeout(function(){ reject(new Error("timeout")); }, ms); })
+    ]);
+  }
+  function esc(s){ var div=document.createElement("div"); div.textContent=s; return div.innerHTML; }
+
+  /* ---------- capability checks ---------- */
+  function checkSR(){
+    if (SR) setChip("dotSR","chipSR","ok","音声認識 / Speech: OK");
+    else setChip("dotSR","chipSR","ng","音声認識 / Speech: 非対応（テキスト入力可）");
+  }
+  var translatorCache = {};
+  var translationRoute = "checking"; // "device" | "web" | "none" | "checking"
+  function setTranslationRoute(route){
+    translationRoute = route;
+    if (route === "device"){
+      setChip("dotTR","chipTR","ok","翻訳 / Translation: 端末内 OK");
+    } else if (route === "web"){
+      setChip("dotTR","chipTR","ok","翻訳 / Translation: Web翻訳を使用");
+    } else if (route === "none"){
+      setChip("dotTR","chipTR","ng","翻訳 / Translation: 翻訳不可");
+    } else {
+      setChip("dotTR","chipTR","wait","翻訳 / Translation: 確認中…");
+    }
+  }
+  function getTranslator(src, tgt){
+    var key = src + ">" + tgt;
+    if (translatorCache[key]) return translatorCache[key];
+    var p = (async function(){
+      if (!("Translator" in window)) throw new Error("no-translator");
+      var avail = await Translator.availability({ sourceLanguage: langOf(src).device, targetLanguage: langOf(tgt).device });
+      if (avail === "unavailable") throw new Error("unavailable");
+      return await Translator.create({ sourceLanguage: langOf(src).device, targetLanguage: langOf(tgt).device });
+    })();
+    translatorCache[key] = p;
+    return p;
+  }
+  /* ---- Web translation helpers (MyMemory -> Google free endpoint) ---- */
+  var WEB_TRANSLATE_TIMEOUT = 8000;
+  function fetchJsonWithTimeout(url, ms){
+    var controller = null, timer = null;
+    var fetchPromise;
+    if (typeof AbortController !== "undefined"){
+      controller = new AbortController();
+      timer = setTimeout(function(){ try{ controller.abort(); }catch(e){} }, ms);
+      fetchPromise = fetch(url, { signal: controller.signal });
+    } else {
+      fetchPromise = fetch(url);
+    }
+    var op = (async function(){
+      var res = await fetchPromise;
+      if (!res || !res.ok) throw new Error("http-" + (res ? res.status : "no-response"));
+      return await res.json();
+    })();
+    // Overall timeout (covers body parsing as well as the request itself)
+    return withTimeout(op, ms).then(function(v){
+      if (timer) clearTimeout(timer);
+      return v;
+    }, function(err){
+      if (timer) clearTimeout(timer);
+      throw err;
+    });
+  }
+  async function translateViaMyMemory(text, src, tgt){
+    var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text) + "&langpair=" + encodeURIComponent(langOf(src).web + "|" + langOf(tgt).web);
+    var data = await fetchJsonWithTimeout(url, WEB_TRANSLATE_TIMEOUT);
+    if (!data || !data.responseData) throw new Error("mymemory-bad-response");
+    var status = data.responseStatus;
+    if (status && String(status) !== "200") throw new Error("mymemory-status-" + status);
+    var out = data.responseData.translatedText;
+    if (!out || !String(out).trim()) throw new Error("mymemory-empty");
+    var upper = String(out).toUpperCase();
+    if (upper.indexOf("MYMEMORY WARNING") !== -1 || upper.indexOf("YOU USED ALL AVAILABLE FREE TRANSLATIONS") !== -1 || upper.indexOf("QUERY LENGTH LIMIT") !== -1 || upper.indexOf("INVALID EMAIL") !== -1 || upper.indexOf("NO QUERY SPECIFIED") !== -1) {
+      throw new Error("mymemory-quota-or-error");
+    }
+    return String(out).trim() ? String(out) : null;
+  }
+  async function translateViaGoogle(text, src, tgt){
+    var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + encodeURIComponent(langOf(src).web) + "&tl=" + encodeURIComponent(langOf(tgt).web) + "&dt=t&q=" + encodeURIComponent(text);
+    var data = await fetchJsonWithTimeout(url, WEB_TRANSLATE_TIMEOUT);
+    if (!data || !Array.isArray(data) || !Array.isArray(data[0])) throw new Error("google-bad-response");
+    var out = "";
+    data[0].forEach(function(seg){
+      if (seg && typeof seg[0] === "string") out += seg[0];
+    });
+    if (!out || !out.trim()) throw new Error("google-empty");
+    return out;
+  }
+  async function translateViaWeb(text, src, tgt){
+    try{
+      var m = await translateViaMyMemory(text, src, tgt);
+      if (m && m.trim()) return m;
+    }catch(e){ /* fall through to Google */ }
+    try{
+      var g = await translateViaGoogle(text, src, tgt);
+      if (g && g.trim()) return g;
+    }catch(e){ /* fall through */ }
+    return null;
+  }
+  async function translateViaDevice(text, src, tgt){
+    try{
+      var tr = await withTimeout(getTranslator(src, tgt), 10000);
+      var out = await withTimeout(tr.translate(text), 10000);
+      return (out && out.trim()) ? out : null;
+    }catch(e){
+      translatorCache[src + ">" + tgt] = null;
+      return null;
+    }
+  }
+  async function checkTranslator(){
+    setTranslationRoute("checking");
+    // 1) On-device (Chrome Translator API)
+    var probeTgt = (myLang === "ja") ? "en" : "ja";
+    if ("Translator" in window){
+      try{
+        await withTimeout(getTranslator(myLang, probeTgt), 10000);
+        setTranslationRoute("device");
+        return;
+      }catch(e){
+        translatorCache[myLang + ">" + probeTgt] = null;
+        // fall through to web check
+      }
+    }
+    // 2) Web translation — judged by an actual translation request result
+    setChip("dotTR","chipTR","wait","翻訳 / Translation: Web翻訳を確認中…");
+    try{
+      var test = await translateViaWeb("こんにちは", "ja", probeTgt === "ja" ? "en" : probeTgt);
+      if (test && test.trim()){
+        setTranslationRoute("web");
+        return;
+      }
+    }catch(e){ /* fall through */ }
+    setTranslationRoute("none");
+  }
+  /* Unified translation used by BOTH sender and receiver, both directions.
+     Priority: on-device -> Web (MyMemory, then Google) -> null.
+     Callers treat null as "send / show the original text as-is" (safety valve). */
+  async function translateText(text, src, tgt){
+    src = normalizeLang(src); tgt = normalizeLang(tgt);
+    if (src === tgt) return text;
+    if (!text || !String(text).trim()) return text;
+    // Same on-device code but different variants (zh-CN <-> zh-TW): the
+    // on-device translator cannot convert scripts, so go straight to web.
+    var deviceOut = (langOf(src).device === langOf(tgt).device)
+      ? null
+      : await translateViaDevice(text, src, tgt);
+    if (deviceOut && deviceOut.trim()){
+      setTranslationRoute("device");
+      return deviceOut;
+    }
+    var webOut = await translateViaWeb(text, src, tgt);
+    if (webOut && webOut.trim()){
+      setTranslationRoute("web");
+      return webOut;
+    }
+    setTranslationRoute("none");
+    return null;
+  }
+
+  /* ---------- role ---------- */
+  function idleTalkLabel(){ return langOf(myLang).hold; }
+  function recordingTalkLabel(){ return langOf(myLang).recording; }
+  function holdInstruction(){
+    return "ボタンを押し続けている間だけ録音します。離すと送信されます / Hold the button to talk. Release to send.";
+  }
+  function updateTalkButton(){
+    var btn = $("talkBtn");
+    btn.setAttribute("dir", "auto");
+    if (holding){
+      btn.classList.add("recording");
+      btn.innerHTML = recordingTalkLabel();
+    } else {
+      btn.classList.remove("recording");
+      btn.innerHTML = idleTalkLabel();
+    }
+  }
+  function setRole(lang){
+    lang = normalizeLang(lang);
+    if (!LANGS[lang]) lang = "ja";
+    document.documentElement.lang = langOf(lang).speech;
+    myLang = lang;
+    // Until the partner's hello tells us their language, guess Japanese
+    // (the host's usual language) unless we are the Japanese side. Once the
+    // partner's language is confirmed, switching our own language in-call
+    // must never overwrite it with a guess.
+    if (!peerLangConfirmed) peerLang = (lang === "ja") ? "en" : "ja";
+    updateTalkButton();
+    updateLangBar();
+    if (selectedPhraseIndex >= 0 && typeof updatePhrasePreview === "function") updatePhrasePreview();
+    if (!holding) $("talkStatus").textContent = holdInstruction();
+    populateVoices();
+    if (typeof updateWakeLockUI === "function") updateWakeLockUI();
+    if (inRoom) saveSession();
+    if (connected && conn) conn.send({ type:"hello", lang: myLang });
+    if (inRoom && relayConnected) sigSend({ kind:"hello", lang: myLang }, 1);
+    checkTranslator();
+  }
+  /* Language dropdowns (setup + in-call switch): one shared builder so the
+     two selects can never drift apart. Options show flag + native name +
+     Japanese/English names, grouped by region with <optgroup>. */
+  function buildLanguageSelects(){
+    ["langSelectSetup","langSelectSwitch"].forEach(function(id){
+      var sel = $(id);
+      if (!sel) return;
+      sel.innerHTML = "";
+      LANG_GROUPS.forEach(function(group){
+        var og = document.createElement("optgroup");
+        og.label = group.ja + " / " + group.en;
+        group.codes.forEach(function(code){
+          var opt = document.createElement("option");
+          opt.value = code;
+          opt.textContent = metaOf(code).flag + " " + langOf(code).name +
+            "（" + LANG_LABELS[code].ja + " / " + LANG_LABELS[code].en + "）";
+          og.appendChild(opt);
+        });
+        sel.appendChild(og);
+      });
+      sel.value = myLang;
+    });
+  }
+  $("langSelectSetup").addEventListener("change", function(){
+    setRole(this.value);
+  });
+
+  /* ---------- in-call language switching (no need to leave) ----------
+     Tapping your own side of the language bar opens a 32-language dropdown.
+     Picking a language reuses setRole(), which updates the language bar,
+     the talk button, the TTS voice list and the saved session, and sends a
+     "hello" with the new language over the direct channel and/or the relay
+     so the partner's display updates immediately. If neither path is up
+     right now, the 10s heartbeat hello (and the hello sent on reconnect /
+     channel open) carries the new language as soon as a path returns. */
+  function setLangSwitchOpen(open){
+    $("langSwitchPanel").classList.toggle("hidden", !open);
+    $("myLangBtn").setAttribute("aria-expanded", open ? "true" : "false");
+    $("langChangeHint").textContent = open ? "閉じる / Close ▴" : "変更 / Change ▾";
+  }
+  function switchLanguageInCall(lang){
+    lang = normalizeLang(lang);
+    if (!LANGS[lang] || !inRoom) return;
+    if (lang === myLang){ setLangSwitchOpen(false); return; }
+    if (holding){
+      // Recognition is running in the current language; switching mid-hold
+      // would mix languages in one utterance. Keep the panel open so the
+      // user can pick again right after releasing the talk button.
+      $("talkStatus").textContent = (myLang === "ja")
+        ? "録音中は言語を切り替えられません。ボタンを離して送信してから切り替えてください。"
+        : "You cannot switch language while recording. Release the button to send, then switch.";
+      updateLangBar(); // revert the dropdown to the language still in use
+      return;
+    }
+    setRole(lang); // updates UI + sends hello to the partner (direct and/or relay)
+    setLangSwitchOpen(false);
+    // Refresh the labels that are worded in my language.
+    setPresence(lastPresenceState);
+    if (!$("reconnectStatus").classList.contains("hidden")){
+      showReconnectStatus(true, Math.max(1, reconnectAttempts));
+    }
+    if (lastStageMine !== null && !$("stageMain").classList.contains("hidden")){
+      $("stageWho").textContent = lastStageMine ? langOf(myLang).you : langOf(myLang).partner;
+    }
+    var notified = connected || relayConnected;
+    if (myLang === "ja"){
+      $("talkStatus").textContent = notified
+        ? "言語を「" + langOf(myLang).name + "」に切り替えました。相手にも通知しました。"
+        : "言語を「" + langOf(myLang).name + "」に切り替えました。再接続したときに相手へ通知されます。";
+    } else {
+      $("talkStatus").textContent = notified
+        ? "Language switched to " + langOf(myLang).name + ". Your partner has been notified."
+        : "Language switched to " + langOf(myLang).name + ". Your partner will be notified when the connection returns.";
+    }
+    $("myLangBtn").focus();
+  }
+  $("myLangBtn").addEventListener("click", function(){
+    setLangSwitchOpen($("langSwitchPanel").classList.contains("hidden"));
+  });
+  $("langSelectSwitch").addEventListener("change", function(){
+    switchLanguageInCall(this.value);
+  });
+  $("langSwitchPanel").addEventListener("keydown", function(e){
+    if (e.key === "Escape"){ setLangSwitchOpen(false); $("myLangBtn").focus(); }
+  });
+
+  /* ---------- P2P + relay fallback ----------
+     WebRTC data channel, signaled over a public MQTT relay. Utterances use
+     the data channel when it is open and the MQTT relay when it is not (or
+     when no acknowledgement returns), with per-message ids for
+     de-duplication — so a message still arrives when the direct connection
+     cannot be established, is half-open, or keeps dropping. */
+  var MQTT_URL = "wss://broker.emqx.io:8084/mqtt";
+  var ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
+  function setP2P(cls, text){ setChip("dotP2P","chipP2P", cls, text); }
+  function setPresence(state){
+    lastPresenceState = state;
+    var dot = $("peerDot"), label = $("peerLabel");
+    if (state === "connected"){
+      dot.className = "dot ok";
+      label.textContent = (myLang === "ja") ? "接続中" : "Connected";
+    } else if (state === "reconnecting"){
+      dot.className = "dot wait";
+      label.textContent = (myLang === "ja") ? "再接続中… / Reconnecting…" : "Reconnecting…";
+    } else if (state === "waiting"){
+      dot.className = "dot wait";
+      label.textContent = (myLang === "ja") ? "相手待ち…" : "Waiting…";
+    } else {
+      dot.className = "dot ng";
+      label.textContent = (myLang === "ja") ? "切断" : "Disconnected";
+    }
+  }
+  /* ---------- session persistence (survives reload, per-tab) ---------- */
+  function saveSession(){
+    try{
+      if (inRoom && roomCode){
+        sessionStorage.setItem(SS_KEYS.room, roomCode);
+        sessionStorage.setItem(SS_KEYS.role, myLang);
+        sessionStorage.setItem(SS_KEYS.host, amHost ? "1" : "0");
+      }
+    }catch(e){}
+  }
+  function clearSession(){
+    try{
+      sessionStorage.removeItem(SS_KEYS.room);
+      sessionStorage.removeItem(SS_KEYS.role);
+      sessionStorage.removeItem(SS_KEYS.host);
+    }catch(e){}
+  }
+  function loadSession(){
+    try{
+      var code = sessionStorage.getItem(SS_KEYS.room);
+      var role = sessionStorage.getItem(SS_KEYS.role);
+      var host = sessionStorage.getItem(SS_KEYS.host);
+      if (code && /^\d{6}$/.test(code)){
+        role = normalizeLang(role); // legacy "zh" sessions restore as zh-CN
+        return { code: code, role: (LANGS[role] ? role : "ja"), host: host === "1" };
+      }
+    }catch(e){}
+    return null;
+  }
+  /* ---------- Wake Lock ---------- */
+  function updateWakeLockUI(){
+    var supported = wakeLockSupported;
+    var active = !!wakeLock;
+    var cls, text;
+    if (!supported){
+      cls = "ng"; text = (myLang === "ja") ? "画面スリープ防止 / Wake Lock: 未対応" : "Wake Lock: not supported";
+    } else if (active){
+      cls = "ok"; text = (myLang === "ja") ? "画面スリープ防止 / Wake Lock: ON（画面は消えません）" : "Wake Lock: ON (screen stays awake)";
+    } else if (inRoom){
+      cls = "wait"; text = (myLang === "ja") ? "画面スリープ防止 / Wake Lock: 取得中…" : "Wake Lock: acquiring…";
+    } else {
+      cls = "wait"; text = (myLang === "ja") ? "画面スリープ防止 / Wake Lock: —" : "Wake Lock: —";
+    }
+    setChip("dotWL","chipWL", cls, text);
+    var d2 = $("dotWL2"); if (d2) d2.className = "dot " + cls;
+    var lab = $("wakeLockLabel"); if (lab) lab.textContent = text;
+  }
+  async function requestWakeLock(){
+    if (!wakeLockSupported || !inRoom) { updateWakeLockUI(); return; }
+    if (document.visibilityState !== "visible") return;
+    if (wakeLock) { updateWakeLockUI(); return; }
+    try{
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", function(){
+        wakeLock = null;
+        updateWakeLockUI();
+        // Always on while in a room: if the browser released it while the
+        // page is still visible, take it again. When hidden, visibilitychange
+        // re-acquires on return; after leaving, inRoom is false so it stays off.
+        if (inRoom && document.visibilityState === "visible"){
+          setTimeout(requestWakeLock, 1000);
+        }
+      });
+    }catch(e){
+      wakeLock = null;
+    }
+    updateWakeLockUI();
+  }
+  function releaseWakeLock(){
+    if (wakeLock){ try{ wakeLock.release(); }catch(e){} wakeLock = null; }
+    updateWakeLockUI();
+  }
+  /* ---------- auto-reconnect ---------- */
+  function showReconnectStatus(show, attempt){
+    var el = $("reconnectStatus");
+    if (!el) return;
+    if (show){
+      el.classList.remove("hidden");
+      if (relayConnected && peerPresent){
+        el.textContent = (myLang === "ja")
+          ? "直接接続は切れていますが、中継経由で発言は届きます。直接接続の再試行中…（試行 " + attempt + " 回目）そのまま話して大丈夫です。"
+          : "The direct connection is down, but messages still arrive via the relay. Retrying the direct connection… (attempt " + attempt + ") You can keep talking.";
+      } else {
+        el.textContent = (myLang === "ja")
+          ? "接続が切れました。再接続中…（試行 " + attempt + " 回目）画面を開いたままお待ちください。切れている間に送った発言は、つながり次第自動で届きます。"
+          : "Connection lost. Reconnecting… (attempt " + attempt + ") Please keep this page open. Messages sent while disconnected will be delivered automatically once reconnected.";
+      }
+    } else {
+      el.classList.add("hidden");
+      el.textContent = "";
+    }
+  }
+  function closeConnectionQuietly(){
+    if (joinTimer){ clearInterval(joinTimer); joinTimer = null; }
+    if (disconnectGraceTimer){ clearTimeout(disconnectGraceTimer); disconnectGraceTimer = null; }
+    // Null the globals first so stale handlers from the old objects are ignored.
+    var oldDc = dc, oldPc = pc, oldMqtt = mqttClient;
+    dc = null; pc = null; mqttClient = null; conn = null; connected = false; relayConnected = false;
+    try{ if (oldDc) oldDc.close(); }catch(e){}
+    try{ if (oldPc) oldPc.close(); }catch(e){}
+    try{ if (oldMqtt) oldMqtt.end(true); }catch(e){}
+  }
+  /* Tear down only the direct connection, keeping the MQTT relay alive so
+     presence and the utterance fallback keep working while we renegotiate. */
+  function closeDirectOnly(){
+    if (disconnectGraceTimer){ clearTimeout(disconnectGraceTimer); disconnectGraceTimer = null; }
+    var oldDc = dc, oldPc = pc;
+    dc = null; pc = null; conn = null; connected = false;
+    try{ if (oldDc) oldDc.close(); }catch(e){}
+    try{ if (oldPc) oldPc.close(); }catch(e){}
+  }
+  function renegotiateP2P(){
+    closeDirectOnly();
+    if (!relayConnected) return;
+    sigSend({ kind:"hello", lang: myLang }, 1);
+    if (amHost){
+      // Ask the guest to request a fresh offer.
+      sigSend({ kind:"rejoin-request" });
+    } else {
+      startJoinRetry();
+    }
+  }
+  function scheduleReconnect(reason){
+    if (!inRoom || intentionalLeave || !roomCode) return;
+    if (connected) return;
+    if (reconnectTimer) return;
+    isReconnecting = true;
+    reconnectAttempts++;
+    if (!peerPresent) setPresence("reconnecting");
+    setP2P("wait", (relayConnected && peerPresent)
+      ? "接続 / Connection: 中継経由（発言は届きます）"
+      : "接続 / Connection: 再接続中…");
+    showReconnectStatus(true, reconnectAttempts);
+    var delay = Math.min(1500 + reconnectAttempts * 1500, 12000);
+    reconnectTimer = setTimeout(function(){
+      reconnectTimer = null;
+      attemptReconnect();
+    }, delay);
+  }
+  function attemptReconnect(){
+    if (!inRoom || intentionalLeave || connected){
+      isReconnecting = false; showReconnectStatus(false); return;
+    }
+    if (mqttClient && relayConnected){
+      // Relay is healthy: only renegotiate the direct connection.
+      // (Previously this tore down MQTT too, which made presence flap and
+      // killed the only working path.)
+      renegotiateP2P();
+    } else if (mqttClient && reconnectAttempts < 4){
+      // Let mqtt.js reconnect itself first.
+      try{ if (typeof mqttClient.reconnect === "function") mqttClient.reconnect(); }catch(e){}
+    } else {
+      // Relay itself is stuck: full restart of signaling (no "bye" — the
+      // partner should keep waiting for us, and hello re-establishes presence).
+      peerPresent = false;
+      setPresence("reconnecting");
+      closeConnectionQuietly();
+      startSignaling(roomCode, amHost);
+    }
+    // Check again later if the direct connection still is not back.
+    // Utterances keep flowing via the relay in the meantime.
+    reconnectTimer = setTimeout(function(){
+      reconnectTimer = null;
+      if (inRoom && !intentionalLeave && !connected) scheduleReconnect("retry");
+    }, 20000);
+  }
+  /* Guest: ask the host for an offer, retrying until the channel opens.
+     If the partner is present via the relay, keep retrying slowly in the
+     background (the relay carries utterances meanwhile) instead of giving up. */
+  function startJoinRetry(){
+    if (amHost || !inRoom || connected) return;
+    sigSend({ kind:"join" });
+    joinTries = 1;
+    if (joinTimer) clearInterval(joinTimer);
+    joinTimer = setInterval(function(){
+      if (connected || !inRoom || intentionalLeave){
+        clearInterval(joinTimer); joinTimer = null; return;
+      }
+      joinTries++;
+      if (!peerPresent && joinTries >= 10 && !isReconnecting){
+        clearInterval(joinTimer); joinTimer = null;
+        setP2P("ng", "接続 / Connection: ルームが見つかりません");
+        showBanner((myLang === "ja")
+          ? "そのコードのルームが見つかりませんでした。コードを確認するか、相手にルームを作ってもらってから参加してください。"
+          : "No room found for that code. Check the code, or ask your partner to create the room first, then join.");
+        return;
+      }
+      // Slow down once we know the partner is there via the relay (or while
+      // reconnecting): the host de-duplicates joins, but there is no need to
+      // ask every few seconds forever.
+      if (joinTries > 12 && (joinTries % 4 !== 0)) return;
+      sigSend({ kind:"join" });
+    }, 3000);
+  }
+  function onConnectedRestored(){
+    var wasReconnecting = isReconnecting;
+    isReconnecting = false; reconnectAttempts = 0;
+    if (reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (disconnectGraceTimer){ clearTimeout(disconnectGraceTimer); disconnectGraceTimer = null; }
+    showReconnectStatus(false);
+    setPresence("connected");
+    setP2P("ok", "接続 / Connection: 直接接続中");
+    flushPendingUtterances();
+    if (wasReconnecting){
+      showBanner((myLang === "ja") ? "再接続しました。" : "Reconnected.");
+    }
+  }
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "visible"){
+      if (inRoom){
+        requestWakeLock();
+        if (!connected && (hadConnected || peerPresent)){
+          // Tab was frozen while hidden (e.g. screen slept): revive the relay if needed.
+          if (mqttClient && typeof mqttClient.reconnect === "function" && !mqttClient.connected){
+            try{ mqttClient.reconnect(); }catch(e){}
+          }
+          if (relayConnected) sigSend({ kind:"hello", lang: myLang }, 1);
+          scheduleReconnect("visible");
+        }
+      }
+    }
+  });
+  window.addEventListener("pageshow", function(){
+    if (inRoom){ requestWakeLock(); if (!connected && hadConnected) scheduleReconnect("pageshow"); }
+  });
+  window.addEventListener("online", function(){
+    if (inRoom && !connected && hadConnected) scheduleReconnect("online");
+  });
+  function enterCall(code){
+    roomCode = code;
+    inRoom = true; intentionalLeave = false;
+    peerLangConfirmed = false;
+    updateLangBar();
+    $("roomCodeLabel").textContent = code;
+    $("setupView").classList.add("hidden");
+    $("callView").classList.remove("hidden");
+    $("langBar").classList.remove("hidden");
+    setPresence(isReconnecting ? "reconnecting" : "waiting");
+    saveSession();
+    updateWakeLockUI();
+    requestWakeLock();
+    // Presence heartbeat over the relay: keeps "partner is here" and the
+    // partner's language known even when the direct connection is down.
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(function(){
+      if (inRoom && relayConnected) sigSend({ kind:"hello", lang: myLang }, 1);
+    }, 10000);
+    if (watchdogTimer) clearInterval(watchdogTimer);
+    watchdogTimer = setInterval(function(){
+      if (inRoom && !wakeLock) requestWakeLock();
+      if (inRoom && !intentionalLeave && (hadConnected || peerPresent) && !connected && !reconnectTimer) scheduleReconnect("watchdog");
+    }, 15000);
+    window.scrollTo(0,0);
+  }
+  function sigSend(obj, qos){
+    if (!mqttClient || !sigTopic) return false;
+    obj.from = myPid;
+    try{
+      mqttClient.publish(sigTopic, JSON.stringify(obj), { qos: qos || 0 });
+      return true;
+    }catch(e){ return false; }
+  }
+  /* ---------- utterance delivery: direct channel, relay fallback, ack + resend ---------- */
+  function deliverUtterance(msg, forceRelay){
+    var viaDirect = false, viaRelay = false;
+    if (connected && dc && dc.readyState === "open"){
+      try{ dc.send(JSON.stringify(msg)); viaDirect = true; }catch(e){}
+    }
+    // Relay is the fallback: use it when the direct channel is not open, or
+    // when resending after a missing acknowledgement (half-open channel).
+    if ((!viaDirect || forceRelay) && relayConnected && mqttClient){
+      viaRelay = sigSend({ kind:"utterance", data: msg }, 1);
+    }
+    if (viaDirect && viaRelay) return "both";
+    if (viaDirect) return "direct";
+    if (viaRelay) return "relay";
+    return null;
+  }
+  function flushPendingUtterances(forceRelay){
+    Object.keys(pendingAcks).forEach(function(id){
+      deliverUtterance(pendingAcks[id].msg, forceRelay);
+    });
+  }
+  function queuePendingAck(msg){
+    pendingAcks[msg.id] = { msg: msg, tries: 0, timer: null };
+    scheduleAckRetry(msg.id);
+  }
+  function scheduleAckRetry(id){
+    var entry = pendingAcks[id];
+    if (!entry) return;
+    entry.timer = setTimeout(function(){
+      var e2 = pendingAcks[id];
+      if (!e2 || !inRoom) return;
+      e2.tries++;
+      if (e2.tries > 12){
+        delete pendingAcks[id];
+        showBanner((myLang === "ja")
+          ? "発言が届いたか確認できませんでした。相手の画面でこのページを再読み込み（最新版に更新）してもらってから、もう一度送ってください。"
+          : "Could not confirm delivery. Please ask your partner to reload this page (to get the latest version), then send again.");
+        $("talkStatus").textContent = (myLang === "ja") ? "届いたか確認できませんでした。" : "Delivery could not be confirmed.";
+        return;
+      }
+      // No acknowledgement yet: resend, forcing the relay path as well.
+      // The receiver de-duplicates by id, so resending can never show the
+      // message twice.
+      deliverUtterance(e2.msg, true);
+      scheduleAckRetry(id);
+    }, 4000);
+  }
+  function handleAck(id){
+    var entry = pendingAcks[id];
+    if (!entry) return;
+    if (entry.timer) clearTimeout(entry.timer);
+    delete pendingAcks[id];
+    if (id === lastSentId && !holding){
+      $("talkStatus").textContent = (myLang === "ja") ? "相手に届きました。" : "Delivered to your partner.";
+    }
+  }
+  function sendAck(id){
+    if (!id) return;
+    if (relayConnected) sigSend({ kind:"ack", id: id }, 1);
+    if (connected && dc && dc.readyState === "open"){
+      try{ dc.send(JSON.stringify({ type:"ack", id: id })); }catch(e){}
+    }
+  }
+  function rememberUtteranceId(id){
+    if (!id) return false;
+    if (seenUtteranceIds.has(id)) return true;
+    seenUtteranceIds.add(id);
+    if (seenUtteranceIds.size > 500){
+      // Drop the oldest ids to bound memory.
+      var it = seenUtteranceIds.values();
+      for (var i = 0; i < 100; i++){ var n = it.next(); if (n.done) break; seenUtteranceIds.delete(n.value); }
+    }
+    return false;
+  }
+  /* Partner presence/language learned via relay hello or data-channel hello. */
+  function handleHello(lang){
+    if (!inRoom) return;
+    lang = normalizeLang(lang);
+    if (LANGS[lang]){ peerLang = lang; peerLangConfirmed = true; }
+    updateLangBar();
+    var wasPresent = peerPresent;
+    peerPresent = true;
+    lastPeerSeen = Date.now();
+    setPresence("connected");
+    // First time we see the partner: answer with our own hello so they learn
+    // our presence/language immediately instead of waiting for the heartbeat
+    // (our initial hello may have been sent before they subscribed).
+    if (!wasPresent && relayConnected) sigSend({ kind:"hello", lang: myLang }, 1);
+    if (!connected && inRoom){
+      setP2P("ok", "接続 / Connection: 中継経由（発言は届きます）");
+      if (isReconnecting) showReconnectStatus(true, Math.max(1, reconnectAttempts));
+    }
+    // Anything queued while the partner was unreachable can go out now,
+    // via the relay that just proved the partner is reachable.
+    flushPendingUtterances(true);
+    // Nudge direct-connection (re)negotiation, throttled so the 10s
+    // heartbeat cannot spam offers.
+    if (inRoom && !connected && relayConnected){
+      var now = Date.now();
+      if (now - lastRenegotiatePromptAt >= 10000){
+        lastRenegotiatePromptAt = now;
+        if (amHost){
+          if (!pc || pc.connectionState === "failed" || pc.connectionState === "closed"){
+            sigSend({ kind:"rejoin-request" });
+          }
+        } else if (!joinTimer){
+          startJoinRetry();
+        } else if (!wasPresent){
+          sigSend({ kind:"join" });
+        }
+      }
+    }
+  }
+  function makePC(){
+    var p = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    remoteDescSet = false; pendingIce = [];
+    p.onicecandidate = function(ev){
+      if (pc !== p) return; // stale peer connection
+      if (ev.candidate) sigSend({ kind:"ice", candidate: ev.candidate.toJSON() });
+    };
+    p.onconnectionstatechange = function(){
+      if (pc !== p) return; // stale peer connection must not disturb the current one
+      var state = p.connectionState;
+      if (state === "connected" || state === "completed"){
+        if (disconnectGraceTimer){ clearTimeout(disconnectGraceTimer); disconnectGraceTimer = null; }
+        if (connected){ setP2P("ok", "接続 / Connection: 直接接続中"); setPresence("connected"); }
+      } else if (state === "disconnected"){
+        // ICE "disconnected" is often transient (network switch, brief
+        // radio loss) and recovers on its own. Tearing everything down
+        // immediately is what made the connection flap in and out, so give
+        // it a grace period. Utterances keep flowing via the relay meanwhile.
+        if (connected){
+          setP2P("wait", "接続 / Connection: 不安定（中継で発言は届きます）");
+          if (disconnectGraceTimer) clearTimeout(disconnectGraceTimer);
+          disconnectGraceTimer = setTimeout(function(){
+            disconnectGraceTimer = null;
+            if (pc === p && (p.connectionState === "disconnected" || p.connectionState === "failed")){
+              connected = false; conn = null;
+              scheduleReconnect("ice-disconnected");
+            }
+          }, 8000);
+        }
+      } else if (state === "failed"){
+        if (disconnectGraceTimer){ clearTimeout(disconnectGraceTimer); disconnectGraceTimer = null; }
+        var wasConnected = connected; connected = false; conn = null;
+        if (inRoom && !intentionalLeave){
+          if (peerPresent || hadConnected || wasConnected){
+            // Relay fallback carries utterances; renegotiate in background.
+            showBanner("接続が切れました。自動で再接続しています。画面を点けたままお待ちください。 / Connection lost. Reconnecting automatically."); scheduleReconnect("ice-failed");
+          } else {
+            setP2P("ng", "接続 / Connection: 直接接続に失敗");
+            showBanner((myLang === "ja")
+              ? "直接接続に失敗しました。相手が参加すれば、中継経由で発言は届きます。そのままお待ちください。"
+              : "The direct connection failed. Once your partner is in the room, messages will still arrive via the relay. Please stay on this page.");
+            scheduleReconnect("ice-failed-early");
+          }
+        }
+      } else if (state === "closed"){
+        if (connected){ connected = false; conn = null; scheduleReconnect("ice-closed"); }
+      }
+    };
+    return p;
+  }
+  function wireChannel(channel){
+    dc = channel;
+    channel.onopen = function(){
+      if (dc !== channel) return; // stale channel
+      if (joinTimer){ clearInterval(joinTimer); joinTimer = null; }
+      connected = true; hadConnected = true;
+      peerPresent = true; lastPeerSeen = Date.now();
+      conn = { send: function(obj){ try{ channel.send(JSON.stringify(obj)); }catch(e){} } };
+      onConnectedRestored();
+      requestWakeLock();
+      conn.send({ type:"hello", lang: myLang });
+      if (relayConnected) sigSend({ kind:"hello", lang: myLang }, 1);
+    };
+    channel.onmessage = function(ev){
+      if (dc !== channel) return;
+      var data = null;
+      try{ data = JSON.parse(ev.data); }catch(e){ return; }
+      handleData(data);
+    };
+    channel.onclose = function(){
+      if (dc !== channel) return; // we replaced/closed it ourselves
+      if (connected){
+        connected = false; conn = null;
+        // Presence stays if the partner is still reachable via the relay.
+        if (!peerPresent) setPresence("reconnecting");
+        scheduleReconnect("channel-closed");
+      } else if (inRoom && !intentionalLeave && isReconnecting && !peerPresent){
+        setPresence("reconnecting");
+      }
+    };
+  }
+  function flushIce(){
+    pendingIce.forEach(function(c){ pc.addIceCandidate(c).catch(function(){}); });
+    pendingIce = [];
+  }
+  async function onSignal(msg){
+    if (!msg || msg.from === myPid || !inRoom) return;
+    try{
+      if (msg.kind === "hello"){
+        handleHello(msg.lang);
+      } else if (msg.kind === "utterance"){
+        // Relay fallback delivery (de-duplicated by id in handleData).
+        handleData(msg.data);
+      } else if (msg.kind === "ack"){
+        handleAck(msg.id);
+      } else if (msg.kind === "rejoin-request" && !amHost){
+        if (inRoom && !connected){
+          sigSend({ kind:"join" });
+          if (!joinTimer) startJoinRetry();
+        }
+      } else if (msg.kind === "join" && amHost){
+        // Guest is asking to connect. Do NOT recreate the peer connection on
+        // every repeated join: the guest retries every few seconds, and
+        // recreating each time killed ICE negotiation before it could finish
+        // (the in-and-out flapping). Only (re)offer when there is no live
+        // attempt, the attempt failed/closed, the guest is a new instance
+        // (page reload), or the previous offer is old enough to be stale.
+        if (pc && dc && dc.readyState === "open") return;
+        var pcState = pc ? pc.connectionState : null;
+        var attemptLive = pc && pcState !== "failed" && pcState !== "closed";
+        if (attemptLive && msg.from === lastJoinFrom && (Date.now() - lastOfferAt) < 15000) return;
+        lastJoinFrom = msg.from;
+        lastOfferAt = Date.now();
+        closeDirectOnly();
+        pc = makePC();
+        wireChannel(pc.createDataChannel("chat"));
+        var offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        sigSend({ kind:"offer", sdp: pc.localDescription });
+      } else if (msg.kind === "offer" && !amHost){
+        var offerSdp = msg.sdp && msg.sdp.sdp;
+        if (offerSdp && offerSdp === lastOfferSdp && lastAnswerSdp){
+          // Duplicate delivery of the same offer: resend our answer instead
+          // of tearing down a negotiation that is already under way.
+          sigSend({ kind:"answer", sdp: lastAnswerSdp });
+          return;
+        }
+        lastOfferSdp = offerSdp || null;
+        closeDirectOnly();
+        var p = makePC();
+        pc = p;
+        p.ondatachannel = function(ev){ if (pc === p) wireChannel(ev.channel); };
+        await p.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        remoteDescSet = true; flushIce();
+        var answer = await p.createAnswer();
+        await p.setLocalDescription(answer);
+        lastAnswerSdp = p.localDescription;
+        sigSend({ kind:"answer", sdp: p.localDescription });
+      } else if (msg.kind === "answer" && amHost && pc){
+        var answerSdp = msg.sdp && msg.sdp.sdp;
+        if (remoteDescSet && answerSdp && answerSdp === lastAnswerSdp) return; // duplicate
+        if (dc && dc.readyState === "open") return; // already connected
+        lastAnswerSdp = answerSdp || null;
+        await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        remoteDescSet = true; flushIce();
+      } else if (msg.kind === "ice" && pc){
+        var cand = new RTCIceCandidate(msg.candidate);
+        if (remoteDescSet) pc.addIceCandidate(cand).catch(function(){});
+        else pendingIce.push(cand);
+      } else if (msg.kind === "bye"){
+        peerPresent = false;
+        peerLangConfirmed = false;
+        updateLangBar();
+        hadConnected = false; // do not let the watchdog chase a departed partner
+        connected = false; conn = null;
+        if (joinTimer){ clearInterval(joinTimer); joinTimer = null; }
+        setPresence("left");
+        setP2P("wait", "接続 / Connection: 相手が退出");
+        showReconnectStatus(false);
+        isReconnecting = false;
+        if (reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer = null; }
+      }
+    }catch(e){ /* ignore malformed signals */ }
+  }
+  function startSignaling(code, host){
+    if (typeof mqtt === "undefined"){
+      showBanner("P2Pライブラリ（MQTT）を読み込めませんでした。ネットワークを確認して再読み込みしてください。 / Could not load the P2P library. Check your connection and reload.");
+      return;
+    }
+    amHost = host;
+    sigTopic = "twtcv1/" + code + "/sig";
+    setP2P("wait", "接続 / Connection: 接続中…");
+    var client = mqtt.connect(MQTT_URL, { clientId: "twtc-" + myPid, clean: true, reconnectPeriod: 3000, connectTimeout: 15000 });
+    mqttClient = client;
+    client.on("connect", function(){
+      if (mqttClient !== client) return; // stale client
+      relayConnected = true;
+      client.subscribe(sigTopic, { qos: 1 }, function(){
+        if (mqttClient !== client) return;
+        // Announce presence/language over the relay and flush anything
+        // queued while disconnected. This runs on every relay reconnect too.
+        sigSend({ kind:"hello", lang: myLang }, 1);
+        flushPendingUtterances(true);
+        if (connected){
+          setP2P("ok", "接続 / Connection: 直接接続中");
+        } else if (peerPresent){
+          setP2P("ok", "接続 / Connection: 中継経由（発言は届きます）");
+        } else if (amHost){
+          setP2P("wait", "接続 / Connection: 相手を待機中");
+        } else {
+          setP2P("wait", "接続 / Connection: ルームを探しています…");
+        }
+        if (!amHost && !connected) startJoinRetry();
+      });
+    });
+    client.on("message", function(topic, payload){
+      if (mqttClient !== client) return;
+      if (topic !== sigTopic) return;
+      var msg = null;
+      try{ msg = JSON.parse(payload.toString()); }catch(e){ return; }
+      onSignal(msg);
+    });
+    client.on("error", function(){
+      if (mqttClient !== client) return;
+      relayConnected = false;
+      if (connected) return; // direct channel still carries utterances
+      if (inRoom && !intentionalLeave && (peerPresent || hadConnected)) { showBanner("中継サーバーとの接続が切れました。自動で再接続しています。 / Relay connection lost. Reconnecting automatically."); scheduleReconnect("relay-error"); }
+      else if (inRoom && !intentionalLeave) setP2P("ng", "接続 / Connection: 中継接続エラー（再試行中）");
+    });
+    client.on("close", function(){
+      if (mqttClient !== client) return;
+      relayConnected = false;
+      // mqtt.js auto-reconnects (reconnectPeriod) and the connect handler
+      // resubscribes + re-announces hello. Keep presence as-is if the
+      // partner was here: a brief relay drop must not look like they left.
+      if (inRoom && !intentionalLeave && !connected && !peerPresent) setPresence("reconnecting");
+    });
+    client.on("offline", function(){
+      if (mqttClient !== client) return;
+      relayConnected = false;
+      if (inRoom && !intentionalLeave && !connected && (peerPresent || hadConnected)){
+        setP2P("wait", "接続 / Connection: 再接続中…");
+        showReconnectStatus(true, Math.max(1, reconnectAttempts));
+        scheduleReconnect("relay-offline");
+      }
+    });
+  }
+  function teardownP2P(){
+    if (joinTimer){ clearInterval(joinTimer); joinTimer = null; }
+    if (reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (watchdogTimer){ clearInterval(watchdogTimer); watchdogTimer = null; }
+    if (heartbeatTimer){ clearInterval(heartbeatTimer); heartbeatTimer = null; }
+    if (disconnectGraceTimer){ clearTimeout(disconnectGraceTimer); disconnectGraceTimer = null; }
+    Object.keys(pendingAcks).forEach(function(id){
+      if (pendingAcks[id].timer) clearTimeout(pendingAcks[id].timer);
+    });
+    pendingAcks = {};
+    seenUtteranceIds.clear();
+    lastSentId = null;
+    try{ sigSend({ kind:"bye" }, 1); }catch(e){}
+    var oldDc = dc, oldPc = pc, oldMqtt = mqttClient;
+    dc = null; pc = null; mqttClient = null; conn = null; connected = false; hadConnected = false;
+    relayConnected = false; peerPresent = false; lastPeerSeen = 0;
+    peerLangConfirmed = false; updateLangBar();
+    lastOfferAt = 0; lastJoinFrom = null; lastOfferSdp = null; lastAnswerSdp = null;
+    try{ if (oldDc) oldDc.close(); }catch(e){}
+    try{ if (oldPc) oldPc.close(); }catch(e){}
+    try{ if (oldMqtt) oldMqtt.end(true); }catch(e){}
+    isReconnecting = false; reconnectAttempts = 0;
+    showReconnectStatus(false);
+  }
+  function generateRoomCode(){
+    var chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789", out="";
+    var buf=new Uint32Array(16);
+    (window.crypto||{}).getRandomValues ? crypto.getRandomValues(buf) : buf.forEach(function(_,i){buf[i]=Math.floor(Math.random()*4294967296);});
+    for(var i=0;i<16;i++) out+=chars[buf[i]%chars.length];
+    return out;
+  }
+  function fmtExpiry(ts){ return ts ? new Date(ts).toLocaleString() : ""; }
+  function updateRoomLabels(){
+    $("roomCodeLabel").textContent = roomCode || "------";
+    $("roomExpiryLabel").textContent = roomExpiresAt ? ("利用期限 / Expires: " + fmtExpiry(roomExpiresAt)) : "";
+  }
+  $("createBtn").addEventListener("click", function(){
+    var code = generateRoomCode();
+    var hours = parseInt(($("expirySelect")||{}).value || "3", 10);
+    roomExpiresAt = Date.now() + hours*3600*1000;
+    amHost = true;
+    enterCall(code);
+    updateRoomLabels();
+    startSignaling(code, true);
+    saveSession();
+  });
+  $("copyInviteBtn").addEventListener("click", function(){
+    if(!roomCode) return;
+    var url = location.origin + location.pathname + "?room=" + encodeURIComponent(roomCode) + "&exp=" + roomExpiresAt;
+    var text = "World Callに招待します。リンクを開いて参加してください。\n" + url + "\n発行コード: " + roomCode + "（利用期限: " + fmtExpiry(roomExpiresAt) + "）\n※iPhone/iPadは音声で話す側はできません（字幕・読み上げ・テキスト送信は可能）。Androidで話す場合はChromeで直接開いてください（アプリ内ブラウザでは聞き取れない場合があります）。";
+    function done(){ $("copyInviteBtn").textContent = "コピーしました / Copied"; setTimeout(function(){ $("copyInviteBtn").textContent = "招待リンクをコピー / Copy invite link"; }, 2000); }
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function(){ prompt("招待リンク / Invite link", text); });
+    else prompt("招待リンク / Invite link", text);
+  });
+  $("joinBtn").addEventListener("click", function(){
+    var code = ($("joinCode").value || "").replace(/[^A-Za-z0-9]/g,"").toUpperCase();
+    if (code.length < 12){
+      showBanner((myLang === "ja") ? "発行コード（16文字）を入力してください。" : "Please enter the 16-character room code.");
+      return;
+    }
+    if (roomExpiresAt && Date.now() > roomExpiresAt){
+      showBanner((myLang === "ja") ? "この部屋の利用期限が切れています。主催者に新しいリンクを発行してもらってください。" : "This room has expired. Please ask the host for a new link.");
+      return;
+    }
+    amHost = false;
+    enterCall(code);
+    updateRoomLabels();
+    startSignaling(code, false);
+    saveSession();
+  });
+  $("joinCode").addEventListener("keydown", function(e){ if (e.key === "Enter") $("joinBtn").click(); });
+  (function(){
+    var q = new URLSearchParams(location.search);
+    var rc = (q.get("room") || "").replace(/[^A-Za-z0-9]/g,"").toUpperCase();
+    var exp = parseInt(q.get("exp") || "0", 10);
+    if (exp) roomExpiresAt = exp;
+    if (rc) $("joinCode").value = rc;
+    if (rc && exp && Date.now() > exp) showBanner("この部屋の利用期限が切れています（期限: " + fmtExpiry(exp) + "）。主催者に新しいリンクを発行してもらってください。 / This room has expired. Please ask the host for a new link.");
+  })();
+  $("leaveBtn").addEventListener("click", function(){
+    stopRecording(true);
+    intentionalLeave = true;
+    inRoom = false;
+    clearSession();
+    teardownP2P();
+    // Reset the room code so the old code is never reused by accident:
+    // clear the join field, the in-call label, and the internal state.
+    // Creating a room again always issues a fresh random code.
+    roomCode = null;
+    sigTopic = null;
+    amHost = false;
+    $("joinCode").value = "";
+    $("roomCodeLabel").textContent = "------";
+    roomExpiresAt = 0; updateRoomLabels();
+    releaseWakeLock();
+    updateWakeLockUI();
+    setP2P("wait", "接続 / Connection: 未接続");
+    setLangSwitchOpen(false);
+    $("langBar").classList.add("hidden");
+    $("callView").classList.add("hidden");
+    $("setupView").classList.remove("hidden");
+  });
+  /* ---------- receiving ---------- */
+  async function handleData(data){
+    if (!data || typeof data !== "object" || !inRoom) return;
+    if (data.type === "hello"){
+      handleHello(data.lang);
+      return;
+    }
+    if (data.type === "ack"){
+      handleAck(data.id);
+      return;
+    }
+    if (data.type !== "utterance") return;
+    // Acknowledge every copy (including duplicates) so the sender stops
+    // resending, then drop duplicates: the same utterance may arrive via
+    // both the direct channel and the relay, or be resent after a drop.
+    sendAck(data.id);
+    if (rememberUtteranceId(data.id)) return;
+    peerPresent = true; lastPeerSeen = Date.now();
+    setPresence("connected");
+    var orig = data.orig || "";
+    var srcCode = normalizeLang(data.src);
+    var srcLang = LANGS[srcCode] ? srcCode : peerLang;
+    peerLang = srcLang;
+    if (LANGS[srcCode]) peerLangConfirmed = true;
+    updateLangBar();
+    // Pin our language for this message: if the user switches language
+    // while translation is in flight, this message stays consistent.
+    var myLangAtReceipt = myLang;
+    var trans = data.trans || null;
+    if (trans && data.tgt && normalizeLang(data.tgt) !== myLangAtReceipt) trans = null; // sender guessed our language wrong
+    if (!trans && srcLang !== myLangAtReceipt){
+      // Fallback: translate on this device
+      trans = await translateText(orig, srcLang, myLangAtReceipt);
+    }
+    if (srcLang === myLangAtReceipt) trans = null;
+    displayStage(orig, trans, false);
+    addLog(orig, trans, false, srcLang, myLangAtReceipt);
+    if ($("autoRead").checked){
+      speak(trans || orig, trans ? myLangAtReceipt : srcLang);
+    }
+  }
+  /* Split an utterance into this device's language (shown large) and the
+     other language (shown small). orig is always in the speaker's language:
+     for my own utterances that is myLang, for the partner's it is peerLang.
+     trans is always in the other language relative to the speaker. */
+  function splitByMyLang(orig, trans, mine){
+    if (mine) return { myText: orig, otherText: trans };
+    return { myText: trans, otherText: orig };
+  }
+  function displayStage(orig, trans, mine){
+    lastStageMine = mine;
+    $("stagePlaceholder").classList.add("hidden");
+    var main = $("stageMain"), sub = $("stageOrig");
+    main.classList.remove("hidden"); sub.classList.remove("hidden");
+    $("stageWho").textContent = mine ? langOf(myLang).you : langOf(myLang).partner;
+    if (trans){
+      var parts = splitByMyLang(orig, trans, mine);
+      main.textContent = parts.myText;
+      sub.textContent = parts.otherText;
+    }
+    else { main.textContent = orig; sub.textContent = (myLang === "ja") ? "（翻訳できませんでした）" : "(could not translate)"; }
+  }
+
+  /* ---------- log ---------- */
+  function addLog(orig, trans, mine, srcLang, tgtLang){
+    $("logEmpty").classList.add("hidden");
+    // Keep a chronological copy for the "Save log" download (the on-screen
+    // list is newest-first). Languages are pinned per entry so the saved
+    // file stays correct even after an in-call language switch.
+    conversationLog.push({
+      ts: Date.now(), mine: !!mine, orig: orig, trans: trans || null,
+      srcLang: srcLang || (mine ? myLang : peerLang),
+      tgtLang: tgtLang || (mine ? peerLang : myLang)
+    });
+    $("saveLogBtn").disabled = false;
+    $("logSaveStatus").textContent = (myLang === "ja")
+      ? conversationLog.length + "件の発言があります。ページを閉じる前に「ログを保存」でテキストファイルとして保存できます。"
+      : conversationLog.length + " message(s). Use “Save log” to download them as a text file before closing this page.";
+    var li = document.createElement("li");
+    if (mine) li.className = "mine";
+    var time = new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+    var who = mine ? langOf(myLang).you : langOf(myLang).partner;
+    // Large line = this device's language, small line = the other language.
+    var bigText, smallText;
+    if (trans){
+      var parts = splitByMyLang(orig, trans, mine);
+      bigText = parts.myText;
+      smallText = parts.otherText;
+    } else {
+      bigText = orig;
+      smallText = null;
+    }
+    li.innerHTML =
+      '<p class="meta">' + esc(who) + " ・ " + esc(time) + "</p>" +
+      '<p class="t" dir="auto">' + esc(bigText) + "</p>" +
+      (smallText ? '<p class="o" dir="auto">' + esc(smallText) + "</p>" : "") +
+      '<button type="button" class="btn small replay">🔊 ' + (myLang === "ja" ? "もう一度聞く" : "Play again") + "</button>";
+    // Pin the languages of this entry so replay stays correct even after
+    // an in-call language switch.
+    var myLangAtLog = myLang, peerLangAtLog = peerLang;
+    li.querySelector(".replay").addEventListener("click", function(){
+      // Replay the same text as before (translation if there is one),
+      // spoken in that text's own language.
+      if (trans) speak(trans, mine ? peerLangAtLog : myLangAtLog);
+      else speak(orig, mine ? myLangAtLog : peerLangAtLog);
+    });
+    var list = $("logList");
+    list.insertBefore(li, list.firstChild);
+  }
+
+  /* ---------- sending ---------- */
+  async function sendUtterance(text){
+    text = (text || "").trim();
+    if (!text) return;
+    $("talkStatus").textContent = (myLang === "ja") ? "翻訳しています…" : "Translating…";
+    // Pin the languages for this utterance: switching language while the
+    // translation is in flight must not relabel this message.
+    var srcLang = myLang, tgtLang = peerLang;
+    var trans = await translateText(text, srcLang, tgtLang); // null on failure -> receiver translates
+    // The id includes our peer id so the two sides can never collide, and is
+    // used for de-duplication + acknowledgement across both delivery paths.
+    var msg = { type:"utterance", id: myPid + "-" + (++msgSeq), orig: text, trans: trans, src: srcLang, tgt: tgtLang, ts: Date.now() };
+    rememberUtteranceId(msg.id);
+    lastSentId = msg.id;
+    // Direct channel first; the MQTT relay carries it when the direct
+    // channel is not open. If neither is up right now (or the partner has
+    // not joined yet), the acknowledgement retry below keeps resending —
+    // via the relay — until delivery is confirmed, so an utterance spoken
+    // during a drop is no longer lost.
+    var route = deliverUtterance(msg, false);
+    queuePendingAck(msg);
+    displayStage(text, trans, true);
+    addLog(text, trans, true, srcLang, tgtLang);
+    if (route === "relay" && peerPresent){
+      $("talkStatus").textContent = (myLang === "ja")
+        ? "中継経由で送信しました。相手の到達確認を待っています…"
+        : "Sent via the relay. Waiting for delivery confirmation…";
+    } else if (route && !peerPresent){
+      $("talkStatus").textContent = (myLang === "ja")
+        ? "相手が参加し次第、この発言は自動で届きます。"
+        : "This message will be delivered automatically once your partner joins.";
+    } else if (route){
+      $("talkStatus").textContent = (myLang === "ja") ? "送信しました。到達確認を待っています…" : "Sent. Waiting for delivery confirmation…";
+    } else {
+      $("talkStatus").textContent = (myLang === "ja")
+        ? "まだつながっていません。つながり次第、この発言は自動で届きます。"
+        : "Not connected yet. This message will be delivered automatically once connected.";
+    }
+  }
+
+  /* ---------- speech recognition: hold-to-talk ----------
+     Press-and-hold: recognition runs only while the button is held down.
+     If the browser ends a recognition session mid-hold (e.g. after a short
+     silence), it is restarted automatically and the finalized text keeps
+     accumulating in finalText, so a brief pause never sends anything.
+     Releasing the button (pointerup / pointerleave / pointercancel) stops
+     recognition and sends whatever has been finalized. */
+  function finishHoldAndSend(){
+    recording = false; recognizing = false;
+    updateTalkButton();
+    var t = finalText; finalText = "";
+    var err = holdError; holdError = null;
+    $("interim").textContent = "";
+    if (t.trim()){ sendUtterance(t); return; }
+    if (err === "no-speech"){
+      $("talkStatus").textContent = (myLang === "ja") ? "声が聞き取れませんでした。もう一度お試しください。" : "No speech heard. Please try again.";
+    } else if (err && err !== "not-allowed" && err !== "service-not-allowed"){
+      $("talkStatus").textContent = (myLang === "ja") ? "音声認識エラー: " + err : "Speech error: " + err;
+    } else {
+      $("talkStatus").textContent = holdInstruction();
+    }
+  }
+  function scheduleRecognitionRestart(){
+    if (restartTimer) clearTimeout(restartTimer);
+    restartTimer = setTimeout(function(){
+      restartTimer = null;
+      if (holding && !recognizing && !suppressSend) startRecognitionSession();
+    }, 300);
+  }
+  function startRecognitionSession(){
+    if (!SR || recognizing) return;
+    var rec = new SR();
+    recognition = rec;
+    rec.lang = langOf(myLang).speech;
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.onresult = function(ev){
+      var interim = "";
+      for (var i = ev.resultIndex; i < ev.results.length; i++){
+        var r = ev.results[i];
+        if (r.isFinal) finalText += r[0].transcript;
+        else interim += r[0].transcript;
+      }
+      // Live interim results while holding.
+      $("interim").textContent = finalText + interim;
+    };
+    rec.onerror = function(ev){
+      // Do not stop the hold here: onend always follows an error, and it
+      // decides whether to restart (still holding) or finish (released).
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed"){
+        holdError = ev.error;
+        holding = false; // fatal: do not keep restarting without mic permission
+        showBanner((myLang === "ja")
+          ? "マイクの使用が許可されていません。Museアプリ内の表示ではマイク許可が渡らないことがあります。このページをChromeで直接（トップレベルで）開くか、GitHub Pagesに置いたURLから開いてください。それでも出る場合は、ブラウザのサイト設定でマイクを許可してください。"
+          : "Microphone access was blocked. In-app embedded views may not pass mic permission — open this page directly in Chrome (top level), e.g. via your GitHub Pages URL, and allow the microphone in site settings.");
+      } else if (ev.error === "no-speech"){
+        // Short silence ended this session; if the button is still held,
+        // onend restarts recognition instead of sending.
+        holdError = "no-speech";
+      } else if (ev.error === "aborted"){
+        // We stopped it ourselves on release; not an error to report.
+      } else {
+        holdError = ev.error;
+        $("talkStatus").textContent = (myLang === "ja") ? "音声認識エラー: " + ev.error : "Speech error: " + ev.error;
+      }
+    };
+    rec.onend = function(){
+      if (recognition === rec) recognition = null;
+      recognizing = false; recording = false;
+      if (suppressSend){
+        suppressSend = false;
+        updateTalkButton();
+        return;
+      }
+      if (holding){
+        // Session ended while the button is still held (silence timeout
+        // etc.): restart and keep listening — nothing is sent yet.
+        scheduleRecognitionRestart();
+      } else {
+        finishHoldAndSend();
+      }
+    };
+    try{
+      rec.start();
+      recognizing = true; recording = true;
+    }catch(e){
+      recognizing = false; recording = false;
+      if (holding) scheduleRecognitionRestart();
+    }
+  }
+  function beginHold(){
+    if (holding) return;
+    if (!SR){
+      showBanner((myLang === "ja")
+        ? "このブラウザでは音声認識が使えません。下のテキスト入力から送信してください。"
+        : "Speech recognition is not available in this browser. Please use the text box below.");
+      return;
+    }
+    holding = true;
+    suppressSend = false;
+    holdError = null;
+    finalText = "";
+    $("interim").textContent = "";
+    updateTalkButton();
+    $("talkStatus").textContent = (myLang === "ja")
+      ? "録音中… 押し続けている間は話せます。離すと送信されます。"
+      : "Recording… keep talking while you hold. Release to send.";
+    startRecognitionSession();
+  }
+  function endHold(){
+    if (!holding) return;
+    holding = false;
+    if (restartTimer){ clearTimeout(restartTimer); restartTimer = null; }
+    updateTalkButton();
+    if (recognizing && recognition){
+      // Stopping fires onend, which calls finishHoldAndSend().
+      try{ recognition.stop(); }catch(e){ finishHoldAndSend(); }
+    } else {
+      finishHoldAndSend();
+    }
+  }
+  // Cancel without sending (e.g. leaving the room mid-hold).
+  function stopRecording(silent){
+    holding = false;
+    suppressSend = true;
+    if (restartTimer){ clearTimeout(restartTimer); restartTimer = null; }
+    if (recognition && (recognizing || recording)){
+      try{ recognition.stop(); }catch(e){}
+    }
+    recognizing = false; recording = false;
+    recognition = null;
+    finalText = "";
+    holdError = null;
+    updateTalkButton();
+    if (!silent) $("interim").textContent = "";
+    else $("interim").textContent = "";
+  }
+  var talkBtnEl = $("talkBtn");
+  talkBtnEl.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    beginHold();
+  });
+  talkBtnEl.addEventListener("pointerup", function(e){
+    e.preventDefault();
+    endHold();
+  });
+  talkBtnEl.addEventListener("pointerleave", function(){
+    if (holding) endHold();
+  });
+  talkBtnEl.addEventListener("pointercancel", function(){
+    if (holding) endHold();
+  });
+  // Safety net: a release outside the button still ends the hold and sends.
+  window.addEventListener("pointerup", function(){
+    if (holding) endHold();
+  });
+  window.addEventListener("pointercancel", function(){
+    if (holding) endHold();
+  });
+  // Long-press on touch devices can open a context menu; suppress it on the button.
+  talkBtnEl.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  // Keyboard hold support: hold Space / Enter while the button is focused.
+  talkBtnEl.addEventListener("keydown", function(e){
+    if ((e.key === " " || e.key === "Enter") && !e.repeat){
+      e.preventDefault();
+      beginHold();
+    }
+  });
+  talkBtnEl.addEventListener("keyup", function(e){
+    if (e.key === " " || e.key === "Enter"){
+      e.preventDefault();
+      endHold();
+    }
+  });
+
+  /* ---------- text fallback ---------- */
+  function sendFromText(){
+    var v = $("textInput").value;
+    if (!v.trim()) return;
+    $("textInput").value = "";
+    sendUtterance(v);
+  }
+  $("textSendBtn").addEventListener("click", sendFromText);
+  $("textInput").addEventListener("keydown", function(e){ if (e.key === "Enter") sendFromText(); });
+
+  /* ---------- real estate canned phrases ----------
+     One tap previews a plain-language explanation; a second tap sends it
+     through the normal utterance path, so it is translated into the
+     partner's language, read aloud on their device, de-duplicated and
+     retried until acknowledged exactly like a spoken message. Japanese and
+     English texts are hand-written; for any other sender language the
+     Japanese text is first translated into the sender's language so the
+     message is never mislabeled. Sentences are kept short and concrete so
+     machine translation into the other 30 languages stays accurate. */
+  var PHRASES = [
+    { ja:"重要事項説明", en:"Important-matters explanation",
+      textJa:"重要事項説明は、契約の前に、物件の大切な内容を宅地建物取引士が説明する手続きです。分からない点は、その場で質問してください。説明を聞いて納得してから契約しましょう。",
+      textEn:"The important-matters explanation is a procedure in which a licensed real estate transaction specialist explains the key points of the property before the contract. If anything is unclear, please ask on the spot. Let us sign the contract only after you understand and are satisfied with the explanation." },
+    { ja:"抵当権", en:"Mortgage (lien)",
+      textJa:"抵当権は、ローンの担保として金融機関が不動産に付けている権利です。売買では通常、引き渡しのときに抵当権を消してからお渡しします。登記で確認できます。",
+      textEn:"A mortgage is a right that a financial institution holds over a property as security for a loan. In a sale, the mortgage is normally removed at the time of handover, before the property is delivered to you. This can be confirmed in the registry." },
+    { ja:"契約不適合責任", en:"Seller's liability for non-conformity",
+      textJa:"契約不適合責任とは、引き渡された物件が契約の内容と違う場合に、売主が責任を負う決まりです。期間や条件は契約書に書かれていますので、一緒に確認しましょう。",
+      textEn:"The seller's liability for non-conformity means that if the delivered property does not match the contract, the seller is responsible. The period and conditions are written in the contract, so let us check them together." },
+    { ja:"仲介手数料", en:"Brokerage commission",
+      textJa:"仲介手数料は、不動産会社の仲介に対する報酬です。原則としてお客様のご負担ですが、物件によっては不要な場合もあります。金額は法律で上限が決まっており、契約前に書面でお伝えします。",
+      textEn:"The brokerage commission is the fee for the real estate company's brokerage work. In principle it is paid by the customer, but for some properties it is not required. The maximum amount is set by law, and we will tell you the amount in writing before the contract." },
+    { ja:"敷金・礼金", en:"Security deposit / key money",
+      textJa:"敷金は、家賃の滞納や原状回復に備えて預けるお金です。退去時に精算し、残りが返ります。礼金は貸主へのお礼として払うお金で、原則として返ってきません。",
+      textEn:"The security deposit is money held in case of unpaid rent or restoration costs. It is settled when you move out, and the remainder is returned. Key money is paid to the landlord as a gratuity and, in principle, is not returned." },
+    { ja:"再建築不可", en:"Cannot be rebuilt",
+      textJa:"再建築不可とは、今の建物を取り壊すと、同じ場所に新しい建物を建てられない土地のことです。価格は安めですが、ローンや将来の建て替えに制限があります。",
+      textEn:"“Cannot be rebuilt” means that if the current building is demolished, a new building cannot be built on the same land. The price tends to be lower, but there are restrictions on loans and on rebuilding in the future." },
+    { ja:"相続登記未了", en:"Inheritance registration not completed",
+      textJa:"相続登記未了とは、前の所有者が亡くなったあと、名義を相続人に移す登記がまだ終わっていない状態です。現在は法律で義務になっています。売買の前に登記を整える必要があり、時間がかかる場合があります。",
+      textEn:"“Inheritance registration not completed” means that after the previous owner passed away, the registration transferring the title to the heirs has not yet been finished. It is now required by law. The registration must be completed before the sale, and it may take time." },
+    { ja:"固定資産税", en:"Property tax",
+      textJa:"固定資産税は、不動産を持っている人が毎年払う税金です。金額は自治体が決めます。売買の年は、売主と買主で日割り精算することが多いです。",
+      textEn:"Property tax is a tax paid every year by the owner of real estate. The amount is decided by the local government. In the year of a sale, the seller and buyer often share it on a daily pro-rata basis." },
+    { ja:"管理費・修繕積立金", en:"Management fee / repair reserve",
+      textJa:"管理費は、マンションの共用部分の管理に使う毎月のお金です。修繕積立金は、将来の大規模修繕に備えて積み立てるお金です。どちらも毎月かかります。",
+      textEn:"The management fee is a monthly payment for managing the common areas of the condominium. The repair reserve fund is money saved for large-scale repairs in the future. Both are charged every month." },
+    { ja:"本人確認", en:"Identity verification",
+      textJa:"本人確認のため、パスポートや在留カードなど、顔写真のある身分証明書を見せてください。法律で決められた手続きです。ご協力をお願いします。",
+      textEn:"For identity verification, please show a photo ID such as your passport or residence card. This is a procedure required by law. Thank you for your cooperation." }
+  ];
+  function buildPhraseButtons(){
+    var grid = $("phraseGrid");
+    if (!grid || grid.children.length) return;
+    PHRASES.forEach(function(phrase, i){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "phrase-btn";
+      btn.setAttribute("aria-pressed", "false");
+      btn.innerHTML = '<span class="phrase-ja">' + esc(phrase.ja) + '</span>' +
+                      '<span class="phrase-en">' + esc(phrase.en) + "</span>";
+      btn.addEventListener("click", function(){
+        if (phraseSending) return;
+        selectedPhraseIndex = (selectedPhraseIndex === i) ? -1 : i;
+        updatePhrasePreview();
+        if (selectedPhraseIndex >= 0){
+          $("phrasePreview").scrollIntoView({ block:"nearest", behavior:"smooth" });
+        }
+      });
+      grid.appendChild(btn);
+    });
+  }
+  function updatePhrasePreview(){
+    var btns = $("phraseGrid").querySelectorAll(".phrase-btn");
+    btns.forEach(function(b, i){
+      b.setAttribute("aria-pressed", i === selectedPhraseIndex ? "true" : "false");
+    });
+    var preview = $("phrasePreview");
+    if (selectedPhraseIndex < 0 || !PHRASES[selectedPhraseIndex]){
+      preview.classList.add("hidden");
+      return;
+    }
+    var phrase = PHRASES[selectedPhraseIndex];
+    $("phrasePreviewTitle").textContent = phrase.ja + " / " + phrase.en;
+    if (myLang === "ja"){
+      $("phrasePreviewText").textContent = phrase.textJa;
+    } else if (myLang === "en"){
+      $("phrasePreviewText").textContent = phrase.textEn;
+    } else {
+      $("phrasePreviewText").textContent = phrase.textEn +
+        "\n\n（送信時にあなたの言語に翻訳されます / It will be translated into your language before sending.)";
+    }
+    preview.classList.remove("hidden");
+  }
+  async function sendSelectedPhrase(){
+    if (phraseSending || selectedPhraseIndex < 0) return;
+    if (holding){
+      $("talkStatus").textContent = (myLang === "ja")
+        ? "録音中は定型フレーズを送れません。ボタンを離して送信してから送ってください。"
+        : "You cannot send a phrase while recording. Release the button to send, then try again.";
+      return;
+    }
+    var phrase = PHRASES[selectedPhraseIndex];
+    phraseSending = true;
+    $("phraseSendBtn").disabled = true;
+    try{
+      var sourceText = null;
+      if (myLang === "ja") sourceText = phrase.textJa;
+      else if (myLang === "en") sourceText = phrase.textEn;
+      else {
+        $("talkStatus").textContent = (myLang === "ja") ? "定型フレーズを準備しています…" : "Preparing the phrase…";
+        sourceText = await translateText(phrase.textJa, "ja", myLang);
+      }
+      if (!sourceText || !sourceText.trim()){
+        showBanner((myLang === "ja")
+          ? "定型フレーズをあなたの言語に翻訳できませんでした。少し待ってからもう一度お試しください。"
+          : "Could not translate the phrase into your language. Please wait a moment and try again.");
+        return;
+      }
+      await sendUtterance(sourceText);
+      selectedPhraseIndex = -1;
+      updatePhrasePreview();
+    } finally {
+      phraseSending = false;
+      $("phraseSendBtn").disabled = false;
+    }
+  }
+  $("phraseSendBtn").addEventListener("click", sendSelectedPhrase);
+  $("phraseCancelBtn").addEventListener("click", function(){
+    if (phraseSending) return;
+    selectedPhraseIndex = -1;
+    updatePhrasePreview();
+  });
+
+  /* ---------- save conversation log (.txt download) ---------- */
+  function pad2(n){ return (n < 10 ? "0" : "") + n; }
+  function langFileLabel(code){
+    code = normalizeLang(code);
+    var label = LANG_LABELS[code];
+    return langOf(code).name + (label ? " (" + label.en + ")" : "");
+  }
+  function buildLogFileText(){
+    var lines = [];
+    lines.push("World Call 会話ログ / Conversation log");
+    lines.push("保存日時 / Saved: " + new Date().toLocaleString());
+    lines.push("ルームコード / Room code: " + (roomCode || "-"));
+    lines.push("言語 / Languages: " + langFileLabel(myLang) + " ⇄ " + langFileLabel(peerLang));
+    lines.push("発言数 / Messages: " + conversationLog.length);
+    lines.push("----------------------------------------");
+    conversationLog.forEach(function(entry){
+      var d = new Date(entry.ts);
+      var stamp = d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) +
+                  " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+      lines.push("");
+      lines.push("[" + stamp + "] " + (entry.mine ? "あなた / You" : "相手 / Partner") +
+                 " — " + langFileLabel(entry.srcLang));
+      lines.push(entry.orig);
+      if (entry.trans){
+        lines.push("→ " + langFileLabel(entry.tgtLang) + ": " + entry.trans);
+      } else {
+        lines.push("→ （翻訳なし / no translation）");
+      }
+    });
+    lines.push("");
+    return lines.join("\n");
+  }
+  $("saveLogBtn").addEventListener("click", function(){
+    if (!conversationLog.length) return;
+    var now = new Date();
+    var filename = "translator-log-" + now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) +
+                   "-" + pad2(now.getHours()) + pad2(now.getMinutes()) + ".txt";
+    // BOM so Japanese text opens correctly in Windows text editors too.
+    var blob = new Blob(["\ufeff" + buildLogFileText()], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    $("logSaveStatus").textContent = (myLang === "ja")
+      ? "ダウンロードを開始しました: " + filename + "（" + conversationLog.length + "件）"
+      : "Download started: " + filename + " (" + conversationLog.length + " message(s))";
+  });
+
+  /* ---------- TTS ---------- */
+  var voices = [];
+  function voiceMatchesLang(voiceLang, code){
+    if (!voiceLang) return false;
+    code = normalizeLang(code).toLowerCase();
+    var vl = voiceLang.toLowerCase().replace(/_/g, "-");
+    if (code === "he") return vl.indexOf("he") === 0 || vl.indexOf("iw") === 0;
+    if (code === "tl") return vl.indexOf("tl") === 0 || vl.indexOf("fil") === 0;
+    if (code === "zh-cn") return vl.indexOf("zh-cn") === 0 || vl.indexOf("zh-hans") === 0 || vl === "zh";
+    if (code === "zh-tw") return vl.indexOf("zh-tw") === 0 || vl.indexOf("zh-hk") === 0 || vl.indexOf("zh-hant") === 0;
+    // Base-language codes (ja, ur, my, ...): match the primary subtag only,
+    // so e.g. a "my-MM" voice matches "my" but unrelated voices never do.
+    return vl === code || vl.indexOf(code + "-") === 0;
+  }
+  function populateVoices(){
+    if (!("speechSynthesis" in window)) return;
+    voices = window.speechSynthesis.getVoices() || [];
+    var sel = $("voiceSelect");
+    var prev = sel.value;
+    sel.innerHTML = "";
+    // We read translations into our own language. Hebrew voices are still
+    // tagged with the legacy "iw" code on some platforms.
+    var matched = voices.filter(function(v){ return voiceMatchesLang(v.lang, myLang); });
+    var list = matched.length ? matched : voices;
+    if (!list.length){
+      var opt = document.createElement("option");
+      opt.textContent = (myLang === "ja") ? "（利用できる声がありません）" : "(no voices available)";
+      sel.appendChild(opt);
+      return;
+    }
+    list.forEach(function(v, i){
+      var opt = document.createElement("option");
+      opt.value = v.voiceURI;
+      opt.textContent = v.name + " (" + v.lang + ")";
+      if (v.default) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    if (prev && voices.some(function(v){ return v.voiceURI === prev; })) sel.value = prev;
+  }
+  if ("speechSynthesis" in window){
+    populateVoices();
+    window.speechSynthesis.onvoiceschanged = populateVoices;
+  }
+  function currentVoice(){
+    var uri = $("voiceSelect").value;
+    return voices.filter(function(v){ return v.voiceURI === uri; })[0] || null;
+  }
+  function pitchLabel(p){
+    if (p <= 0.6) return (myLang === "ja") ? "かなり低く" : "Very low";
+    if (p <= 0.9) return (myLang === "ja") ? "低め" : "Low";
+    if (p <= 1.1) return (myLang === "ja") ? "標準" : "Normal";
+    if (p <= 1.4) return (myLang === "ja") ? "高め" : "High";
+    return (myLang === "ja") ? "かなり高く" : "Very high";
+  }
+  function syncPitchUI(){
+    var p = parseFloat($("pitchRange").value);
+    $("pitchOut").textContent = pitchLabel(p) + " " + p.toFixed(2) + "×";
+    var btns = $("pitchPresets").querySelectorAll("button");
+    btns.forEach(function(b){
+      b.setAttribute("aria-pressed", Math.abs(parseFloat(b.getAttribute("data-pitch")) - p) < 0.01 ? "true" : "false");
+    });
+  }
+  function syncRateUI(){
+    $("rateOut").textContent = parseFloat($("rateRange").value).toFixed(2) + "×";
+  }
+  $("pitchRange").addEventListener("input", syncPitchUI);
+  $("rateRange").addEventListener("input", syncRateUI);
+  $("pitchPresets").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-pitch]");
+    if (!b) return;
+    $("pitchRange").value = b.getAttribute("data-pitch");
+    syncPitchUI();
+  });
+  function speak(text, lang){
+    if (!("speechSynthesis" in window) || !text) return;
+    try{
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = langOf(lang).speech;
+      // Only assign a voice that actually matches this language. If the
+      // device has no such voice, u.lang alone lets the browser pick its
+      // best match (or stay silent) instead of mispronouncing with an
+      // unrelated voice; the translated text always remains on screen
+      // (stage + log) either way.
+      var v = currentVoice();
+      if (v && voiceMatchesLang(v.lang, lang)) u.voice = v;
+      u.rate = parseFloat($("rateRange").value);
+      u.pitch = parseFloat($("pitchRange").value);
+      window.speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  $("testVoiceBtn").addEventListener("click", function(){
+    speak(langOf(myLang).test, myLang);
+  });
+
+  /* ---------- download this page ---------- */
+  $("downloadBtn").addEventListener("click", function(){
+    var html = "<!doctype html>\n" + document.documentElement.outerHTML;
+    var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "index.html";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  });
+
+  /* ---------- init ---------- */
+  var versionEl = $("appVersion");
+  if (versionEl && window.APP_VERSION) versionEl.textContent = "版 / Version: " + window.APP_VERSION;
+  checkSR();
+  buildLanguageSelects();
+  buildPhraseButtons();
+  setRole("ja"); // also probes translation availability for the selected language
+  syncPitchUI();
+  syncRateUI();
+  updateWakeLockUI();
+  // Restore a room after an accidental reload (e.g. the tab was discarded while
+  // the screen was off): same code, same role, same host/guest side.
+  (function restoreSession(){
+    var saved = loadSession();
+    if (!saved) return;
+    setRole(saved.role);
+    amHost = saved.host;
+    isReconnecting = true;
+    enterCall(saved.code);
+    startSignaling(saved.code, saved.host);
+    saveSession();
+    setPresence("reconnecting");
+    setP2P("wait", "接続 / Connection: 再接続中…");
+    showReconnectStatus(true, 1);
+    showBanner(saved.role === "ja"
+      ? "ページが再読み込みされたため、ルーム " + saved.code + " に自動で復帰しました。"
+      : "The page was reloaded, so you were automatically returned to room " + saved.code + ".");
+    // If the channel opens, onConnectedRestored() clears the reconnecting state.
+    // If nobody is there yet, fall back to the normal waiting state.
+    setTimeout(function(){
+      if (inRoom && !connected && !isReconnecting) return;
+      if (inRoom && !connected && !hadConnected && !peerPresent){
+        // Still trying via the guest join-retry (which keeps going while isReconnecting).
+        if (amHost){ isReconnecting = false; showReconnectStatus(false); setPresence("waiting"); setP2P("wait", "接続 / Connection: 相手を待機中"); }
+      }
+    }, 20000);
+  })();
+})();
+</script>
+</body>
+</html>
