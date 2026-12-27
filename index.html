@@ -856,7 +856,18 @@ function releaseFloor(){
   publish({kind:"release",pid:myPid,ts:Date.now()});
   renderPeople();updateFloorUI();
 }
+var talkWatchdog=null;
+function armTalkWatchdog(){
+  if(talkWatchdog)clearTimeout(talkWatchdog);
+  talkWatchdog=setTimeout(function(){
+    if(holding){
+      if(!finalText.trim()&&!interimText.trim())lastError=lastError||"no-result-5s";
+      pressEnd(null);
+    }
+  },5000);
+}
 function resetTalkUI(){
+  if(talkWatchdog){clearTimeout(talkWatchdog);talkWatchdog=null;}
   var btn=$("talkBtn");btn.classList.remove("recording");btn.innerHTML=IS_IOS?"タップして<br>話す":langOf(myLang).hold;
 }
 function startRecognition(){
@@ -877,6 +888,7 @@ function startRecognition(){
       }
       interimText=interim;
       $("interim").textContent=finalText+interim;
+      if(holding)armTalkWatchdog();
     };
     recognition.onerror=function(ev){
       lastError=ev.error||"unknown";
@@ -922,7 +934,7 @@ function pressStart(ev){
   holding=true;suppressSend=false;finalText="";interimText="";lastError="";
   claimFloor();
   var btn=$("talkBtn");btn.classList.add("recording");btn.innerHTML=IS_IOS?"聞き取り中<br>タップで送信":langOf(myLang).recording;
-  setTimeout(function(){if(holding)pressEnd(null);},30000);
+  armTalkWatchdog();
   if(!startRecognition()){
     resetTalkUI();holding=false;releaseFloor();
     $("talkStatus").textContent=IS_IOS?"この画面では音声認識が使えません。リンクをコピーしてSafariで直接開いてください。テキスト入力でも参加できます。":"音声認識が使えないブラウザです。下のテキスト入力で参加できます。";
@@ -933,6 +945,7 @@ function pressEnd(ev){
   if(ev)ev.preventDefault();
   if(!holding)return;
   holding=false;
+  if(talkWatchdog){clearTimeout(talkWatchdog);talkWatchdog=null;}
   stopRecognition();
   resetTalkUI();
   var text=(finalText.trim()||interimText.trim());
