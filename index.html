@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-<script>window.APP_VERSION="2026-12-27-multi-v14";</script>
+<script>window.APP_VERSION="2026-12-27-multi-v15";</script>
 <link rel="icon" href="data:,">
 <title>World Call</title>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -137,7 +137,7 @@ body:has(#roomCard:not(.hidden)) .chips{display:none}
 <label class="flabel" for="nameInput">表示名 / Display name</label>
 <input id="nameInput" type="text" maxlength="30" placeholder="例：Tanaka / Alex">
 <p class="hint">参加者に表示されます。次回からは自動で入ります。 / Shown to participants. Saved for next time.</p>
-<label class="flabel" for="langSelectSetup">あなたの言語 / Your language</label>
+<label class="flabel" for="langSelectSetup">Choose your language</label>
 <select id="langSelectSetup" class="lang-select"></select>
 
 <div id="hostBox">
@@ -485,13 +485,11 @@ function buildLanguageSelects(){
   ["langSelectSetup","langSelectSwitch"].forEach(function(id){
     var sel=$(id); if(!sel)return; sel.innerHTML="";
     LANG_GROUPS.forEach(function(group){
-      var og=document.createElement("optgroup"); og.label=group.ja+" / "+group.en;
       group.codes.forEach(function(code){
         var opt=document.createElement("option"); opt.value=code;
-        opt.textContent=metaOf(code).flag+" "+langOf(code).name+"（"+LANG_LABELS[code].ja+" / "+LANG_LABELS[code].en+"）";
-        og.appendChild(opt);
+        opt.textContent=metaOf(code).flag+" "+langOf(code).name;
+        sel.appendChild(opt);
       });
-      sel.appendChild(og);
     });
     sel.value=myLang;
   });
