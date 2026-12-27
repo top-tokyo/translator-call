@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-<script>window.APP_VERSION="2026-12-27-multi-v13";</script>
+<script>window.APP_VERSION="2026-12-27-multi-v14";</script>
 <link rel="icon" href="data:,">
 <title>World Call</title>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -134,14 +134,9 @@ body:has(#roomCard:not(.hidden)) .chips{display:none}
 <!-- Setup -->
 <section id="setupCard" class="card">
 <h2>参加設定 / Your settings</h2>
-<label class="flabel" for="nameInput">名前 / Name</label>
+<label class="flabel" for="nameInput">表示名 / Display name</label>
 <input id="nameInput" type="text" maxlength="30" placeholder="例：Tanaka / Alex">
-<label class="flabel" for="roleInput">役割（自由入力）/ Role</label>
-<input id="roleInput" type="text" maxlength="30" placeholder="例：店・お客さん・ガイド" list="roleList">
-<datalist id="roleList">
-<option value="主催者"><option value="店"><option value="お客さん">
-<option value="ガイド"><option value="スタッフ">
-</datalist>
+<p class="hint">参加者に表示されます。次回からは自動で入ります。 / Shown to participants. Saved for next time.</p>
 <label class="flabel" for="langSelectSetup">あなたの言語 / Your language</label>
 <select id="langSelectSetup" class="lang-select"></select>
 
@@ -726,7 +721,6 @@ function renderPeople(){
     var div=document.createElement("div");
     div.className="person"+(p.me?" me":"")+((floor&&floor.pid===p.pid)?" speaking":"");
     div.innerHTML="<div class=\"pname\">"+esc(p.name||"?")+(p.host?" ★":"")+"</div>"+
-      "<div class=\"prole\">"+esc(p.role||"")+"</div>"+
       "<div>"+metaOf(p.lang).flag+" "+esc(langOf(p.lang).name)+"</div>";
     grid.appendChild(div);
   });
@@ -980,11 +974,10 @@ function buildPhrases(){
 /* ---------- join / create / leave / end ---------- */
 function readProfile(){
   myName=$("nameInput").value.trim();
-  myRole=$("roleInput").value.trim();
+  myRole="";
   if(!myName){alert("名前を入れてください / Please enter your name");return false;}
   try{
     localStorage.setItem("wcg_name",myName);
-    localStorage.setItem("wcg_role",myRole);
     localStorage.setItem("wcg_lang",myLang);
   }catch(e){}
   return true;
@@ -1072,9 +1065,8 @@ function init(){
   buildLanguageSelects();
   buildPhrases();
   try{
-    var n=localStorage.getItem("wcg_name"),r=localStorage.getItem("wcg_role"),l=localStorage.getItem("wcg_lang");
+    var n=localStorage.getItem("wcg_name"),l=localStorage.getItem("wcg_lang");
     if(n)$("nameInput").value=n;
-    if(r)$("roleInput").value=r;
     if(l&&LANGS[normalizeLang(l)])myLang=normalizeLang(l);
   }catch(e){}
   var params=new URLSearchParams(location.search);
