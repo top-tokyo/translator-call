@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-<script>window.APP_VERSION="2026-12-27-multi-v12";</script>
+<script>window.APP_VERSION="2026-12-27-multi-v13";</script>
 <link rel="icon" href="data:,">
-<title>World Call — 多人数翻訳通話 / Group Voice Translator</title>
+<title>World Call</title>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <style>
@@ -124,17 +124,8 @@ body:has(#roomCard:not(.hidden)) .chips{display:none}
 </head>
 <body>
 <div class="wrap">
-<h1>World Call（多人数）</h1>
-<p class="ver-line"><strong>多人数・公開版 v12</strong>（4〜6人、発行コード16文字＋利用期限付き）／版 2026-12-27-multi-v12</p>
-<details class="note"><summary>使い方・注意 / How it works</summary>
-<p class="hint">多人数（4〜6人）ターン制翻訳通話。順番に押し続けて話すと、全員の画面に各自の言語で字幕が出て読み上げられます。対応32言語。<br>
-Group turn-based voice translation for 4–6 people. Hold to talk in turn; everyone sees subtitles and hears it in their own language. 32 languages.<br>
-<span class="hint">接続は公開MQTT中継経由のため、機密性の高い内容には使わないでください。</span></p></details>
+<h1>World Call</h1>
 
-<details class="note" style="display:none"><summary>診断表示 / Diagnostics（通常は開かなくてOK）</summary><div class="chips">
-<span class="chip"><span class="dot wait" id="dotSR"></span><span id="chipSR">音声認識 / Speech: 確認中</span></span>
-<span class="chip"><span class="dot wait" id="dotWL"></span><span id="chipWL">画面スリープ防止 / Wake Lock: —</span></span>
-</div></details>
 
 <p class="hint"><span class="dot wait" id="dotConn"></span> <span id="chipConn">未接続</span></p>
 <div id="expiredBanner" class="banner end hidden" role="alert"></div>
@@ -144,19 +135,18 @@ Group turn-based voice translation for 4–6 people. Hold to talk in turn; every
 <section id="setupCard" class="card">
 <h2>参加設定 / Your settings</h2>
 <label class="flabel" for="nameInput">名前 / Name</label>
-<input id="nameInput" type="text" maxlength="30" placeholder="例：Mitsu / Tanaka">
+<input id="nameInput" type="text" maxlength="30" placeholder="例：Tanaka / Alex">
 <label class="flabel" for="roleInput">役割（自由入力）/ Role</label>
-<input id="roleInput" type="text" maxlength="30" placeholder="例：売主・買主・管理会社・店・新郎・新婦・ガイド" list="roleList">
+<input id="roleInput" type="text" maxlength="30" placeholder="例：店・お客さん・ガイド" list="roleList">
 <datalist id="roleList">
-<option value="主催者"><option value="売主"><option value="買主"><option value="管理会社">
-<option value="リフォーム屋"><option value="顧客"><option value="店"><option value="新郎">
-<option value="新婦"><option value="ガイド"><option value="お客さん"><option value="スタッフ">
+<option value="主催者"><option value="店"><option value="お客さん">
+<option value="ガイド"><option value="スタッフ">
 </datalist>
 <label class="flabel" for="langSelectSetup">あなたの言語 / Your language</label>
 <select id="langSelectSetup" class="lang-select"></select>
 
 <div id="hostBox">
-<h2 style="margin-top:22px">主催者：部屋を作る / Host: create a room</h2>
+<h2 style="margin-top:22px">部屋を作る / Create a room</h2>
 <label class="flabel" for="expirySelect">利用期限 / Valid for</label>
 <select id="expirySelect">
 <option value="3600">1時間 / 1 hour</option>
@@ -164,15 +154,15 @@ Group turn-based voice translation for 4–6 people. Hold to talk in turn; every
 <option value="86400">24時間 / 24 hours</option>
 </select>
 <div class="btn-row"><button type="button" class="btn primary" id="createBtn">部屋を発行して入る / Create &amp; join</button></div>
-<p class="hint">英数字16文字の発行コードを作ります。リンクを参加者に送ってください。期限を過ぎると入室できません。</p>
+<p class="hint">招待リンクを参加者に送ってください。</p>
 </div>
 
 <div id="joinBox">
-<h2 style="margin-top:22px">参加者：コードで入る / Join with a code</h2>
+<h2 style="margin-top:22px">コードで入る / Join with a code</h2>
 <label class="flabel" for="codeInput">発行コード / Room code</label>
 <input id="codeInput" type="text" maxlength="32" placeholder="16文字のコード" autocomplete="off" style="text-transform:uppercase">
 <div class="btn-row"><button type="button" class="btn primary" id="joinBtn">入室する / Join</button></div>
-<p class="hint">リンクから開いた場合はコードが自動で入ります。</p>
+
 </div>
 </section>
 
@@ -184,7 +174,7 @@ Group turn-based voice translation for 4–6 people. Hold to talk in turn; every
 <p class="hint" id="expiryText"></p>
 <div class="btn-row">
 <button type="button" class="btn" id="copyLinkBtn">招待リンクをコピー / Copy invite link</button>
-<button type="button" class="btn danger hidden" id="endRoomBtn">部屋を終了（コード無効化）/ End room</button>
+<button type="button" class="btn danger hidden" id="endRoomBtn">部屋を終了 / End room</button>
 <button type="button" class="btn" id="leaveBtn">退出 / Leave</button>
 </div>
 <details class="note" style="margin:8px 0 0"><summary>招待QR・リンク / Invite QR &amp; link</summary>
@@ -198,7 +188,7 @@ Group turn-based voice translation for 4–6 people. Hold to talk in turn; every
 <div class="card">
 <h2>参加者 / Participants <span id="peopleCount"></span></h2>
 <div class="people" id="peopleGrid"></div>
-<p class="hint" id="floorText">話す権利：空いています</p>
+<p class="hint" id="floorText">押し続けて話せます</p>
 </div>
 
 <div class="stage" aria-live="polite">
@@ -207,7 +197,6 @@ Group turn-based voice translation for 4–6 people. Hold to talk in turn; every
 <p class="orig-text" id="stageOrig"></p>
 </div>
 
-<details class="note warn">
 <details class="note warn"><summary>⚠ ご利用前の注意</summary><p class="hint">iPhoneは音声で話せません（字幕・読み上げ・テキストは可）。AndroidはChromeで直接開いてください。</p></details>
 <div class="card" id="inAppBanner" hidden>
 <p class="hint" style="font-size:15px">アプリ内ブラウザではマイク／音声認識が制限されることがあります。話して参加する場合は、このページのリンクをコピーしてChromeで直接開いてください。</p>
@@ -218,7 +207,7 @@ Group turn-based voice translation for 4–6 people. Hold to talk in turn; every
 <div class="card talk-zone">
 <button type="button" class="talk-btn" id="talkBtn">押し続けて<br>話す</button>
 <p class="interim" id="interim" aria-live="polite"></p>
-<p class="hint" id="talkStatus">押し続けている間だけ録音、離すと全員に送信（同時に話せるのは1人）/ Hold to talk, release to send.</p>
+<p class="hint" id="talkStatus">押し続けて話し、離すと送信されます / Hold to talk, release to send.</p>
 <label class="hint"><input type="checkbox" id="autoRead" checked style="min-height:auto"> 受信したら自動で読み上げる / Auto-read</label>
 </div>
 
@@ -229,30 +218,23 @@ Group turn-based voice translation for 4–6 people. Hold to talk in turn; every
 </div>
 </div>
 
-<details class="fold" id="phraseFold">
-<summary>不動産の定型フレーズ / Real estate phrases</summary>
-<div class="phrase-grid" id="phraseGrid"></div>
-<p class="hint">タップすると全員の言語に翻訳して送ります。金額・期間など個別条件は契約書面で確認してください。</p>
-</details>
 
 <details class="fold" id="logFold">
 <summary>会話ログ / Conversation log</summary>
 <div class="btn-row" style="margin:0 0 12px">
 <button type="button" class="btn" id="saveLogBtn" disabled>ログを保存 / Save log (.txt)</button>
 </div>
-<p class="hint" id="logEmpty">まだ発言がありません。保存はこの端末へのダウンロードのみです。</p>
+<p class="hint" id="logEmpty">まだ発言がありません。</p>
 <ul class="log" id="logList"></ul>
 </details>
 </section>
 
-<p class="foot">World Call 多人数版 — 公開MQTT中継（broker.emqx.io）経由のブロードキャスト方式。発行コード＋利用期限付き。期限情報はリンクに含まれるため、サーバーなしでは改変を完全には防げません（有料版ではサーバー側で検証する想定）。<br><span id="appVersion"></span></p>
 </div>
 
 <script>
 (function(){
 "use strict";
 var $=function(id){return document.getElementById(id);};
-$("appVersion").textContent="版 / Version: "+window.APP_VERSION;
 
   var LANGS = {
     ja: { name:"日本語", speech:"ja-JP", web:"ja", device:"ja",
@@ -501,7 +483,7 @@ var IN_APP_BROWSER=(window.self!==window.top)||/; wv\)|FBAN|FBAV|Instagram|Line\
 
 function esc(s){var d=document.createElement("div");d.textContent=s==null?"":String(s);return d.innerHTML;}
 function withTimeout(p,ms){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error("timeout"));},ms);})]);}
-function setChip(dotId,chipId,cls,text){$(dotId).className="dot "+cls;$(chipId).textContent=text;}
+function setChip(dotId,chipId,cls,text){var d=$(dotId),c=$(chipId);if(d)d.className="dot "+cls;if(c)c.textContent=text;}
 
 /* ---------- language selects ---------- */
 function buildLanguageSelects(){
@@ -753,18 +735,18 @@ function updateFloorUI(){
   var btn=$("talkBtn");
   if(roomEnded||isExpired()){
     btn.disabled=true;
-    $("floorText").textContent="話す権利：部屋は終了しています";
+    $("floorText").textContent="部屋は終了しています";
     return;
   }
   if(!floor){
     btn.disabled=false;
-    $("floorText").textContent="話す権利：空いています（押し続けて話せます）";
+    $("floorText").textContent="押し続けて話せます";
   }else if(floor.pid===myPid){
     btn.disabled=false;
-    $("floorText").textContent="話す権利：あなたが話しています";
+    $("floorText").textContent="あなたが話しています";
   }else{
     btn.disabled=true;
-    $("floorText").textContent="話す権利："+personLabel(floor.pid)+" が話しています";
+    $("floorText").textContent=personLabel(floor.pid)+" が話しています";
   }
 }
 
@@ -982,7 +964,7 @@ $("textInput").addEventListener("keydown",function(e){if(e.key==="Enter")$("text
 
 /* ---------- preset phrases ---------- */
 function buildPhrases(){
-  var grid=$("phraseGrid");
+  var grid=$("phraseGrid"); if(!grid)return;
   PHRASES.forEach(function(ph){
     var b=document.createElement("button");b.type="button";
     b.textContent=ph.ja+" / "+ph.en;
