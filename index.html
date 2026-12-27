@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-<script>window.APP_VERSION="2026-12-27-multi-v16";</script>
+<script>window.APP_VERSION="2026-12-27-multi-v17";</script>
 <link rel="icon" href="data:,">
 <title>World Call</title>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -192,9 +192,9 @@ body:has(#roomCard:not(.hidden)) .chips{display:none}
 <p class="orig-text" id="stageOrig"></p>
 </div>
 
-<details class="note warn"><summary>⚠ ご利用前の注意</summary><p class="hint">iPhoneは音声で話せません（字幕・読み上げ・テキストは可）。AndroidはChromeで直接開いてください。</p></details>
+<details class="note warn"><summary>⚠ ご利用前の注意</summary><p class="hint">iPhoneはSafariで直接開いてください。AndroidはChromeで直接開いてください。アプリ内ブラウザでは音声が使えないことがあります。</p></details>
 <div class="card" id="inAppBanner" hidden>
-<p class="hint" style="font-size:15px">アプリ内ブラウザではマイク／音声認識が制限されることがあります。話して参加する場合は、このページのリンクをコピーしてChromeで直接開いてください。</p>
+<p class="hint" style="font-size:15px">アプリ内ブラウザではマイク／音声認識が制限されることがあります。話して参加する場合は、このページのリンクをコピーして、iPhoneはSafari、AndroidはChromeで直接開いてください。</p>
 <div class="btn-row"><button type="button" class="btn primary" id="copyPageLinkBtn">このページのリンクをコピー</button></div>
 <p class="hint" id="copyPageLinkStatus"></p>
 </div>
@@ -851,7 +851,8 @@ function startRecognition(){
     recognition=new SR();
     recognition.lang=langOf(myLang).speech;
     recognition.interimResults=true;
-    recognition.continuous=true;
+    recognition.continuous=!IS_IOS;
+    recognition.maxAlternatives=1;
     finalText="";
     recognition.onresult=function(ev){
       var interim="";
@@ -866,7 +867,7 @@ function startRecognition(){
     recognition.onerror=function(ev){
       lastError=ev.error||"unknown";
       if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){
-        $("talkStatus").textContent="マイクが許可されていません。アプリ内表示ではマイク許可が渡らないことがあります。Chromeで直接開いて、マイクを許可してください。（エラー: "+lastError+"）";
+        $("talkStatus").textContent=IS_IOS?"マイク／音声入力が許可されていません。Safariで直接開き、マイクを許可して、iPhoneの設定で音声入力をオンにしてください。（エラー: "+lastError+"）":"マイクが許可されていません。アプリ内表示ではマイク許可が渡らないことがあります。Chromeで直接開いて、マイクを許可してください。（エラー: "+lastError+"）";
         suppressSend=true;holding=false;
       }else if(ev.error==="language-not-supported"){
         $("talkStatus").textContent="この言語の音声認識が使えません。テキスト入力を使ってください。（エラー: "+lastError+"）";
@@ -879,8 +880,8 @@ function startRecognition(){
     };
     recognition.onend=function(){
       recognizing=false;
-      if(holding&&!suppressSend){
-        // keep listening while held
+      if(holding&&!suppressSend&&!IS_IOS){
+        // keep listening while held (not on iOS: restart needs a fresh tap)
         setTimeout(function(){if(holding)startRecognitionKeep();},200);
       }
     };
@@ -907,7 +908,7 @@ function pressStart(ev){
   claimFloor();
   var btn=$("talkBtn");btn.classList.add("recording");btn.innerHTML=langOf(myLang).recording;
   if(!startRecognition()){
-    $("talkStatus").textContent=IS_IOS?"iPhone/iPadではブラウザの音声認識が使えません。下のテキスト入力か定型フレーズで参加できます。相手の発言は字幕と読み上げで受け取れます。":"音声認識が使えないブラウザです。下のテキスト入力か定型フレーズで参加できます。";
+    $("talkStatus").textContent=IS_IOS?"この画面では音声認識が使えません。リンクをコピーしてSafariで直接開いてください。テキスト入力でも参加できます。":"音声認識が使えないブラウザです。下のテキスト入力で参加できます。";
     suppressSend=true;
   }
 }
@@ -924,26 +925,26 @@ function pressEnd(ev){
     $("interim").textContent="";
     releaseFloor();
     if(!suppressSend&&t)sendUtterance(t,myLang);
-    else if(!suppressSend)$("talkStatus").textContent="聞き取れませんでした"+(lastError?"（エラー: "+lastError+"）":"")+"。Chromeで直接開いているか、マイク許可、選択言語と話す言語が合っているか確認してください。";
-  },900);
+    else if(!suppressSend)$("talkStatus").textContent="聞き取れませんでした"+(lastError?"（エラー: "+lastError+"）":"")+(IS_IOS?"。Safariで直接開いているか、マイク許可と音声入力、選択言語と話す言語が合っているか確認してください。":"。Chromeで直接開いているか、マイク許可、選択言語と話す言語が合っているか確認してください。");
+  },IS_IOS?1400:900);
 }
 var talkBtn=$("talkBtn");
 talkBtn.addEventListener("pointerdown",pressStart);
 talkBtn.addEventListener("pointerup",pressEnd);
 talkBtn.addEventListener("pointercancel",pressEnd);
 talkBtn.addEventListener("contextmenu",function(e){e.preventDefault();});
-if(IN_APP_BROWSER&&!IS_IOS){
+if(IN_APP_BROWSER){
   var b=$("inAppBanner");if(b)b.hidden=false;
   var cb=$("copyPageLinkBtn");
   if(cb)cb.addEventListener("click",function(){
     var url=location.href;
-    function done(){$("copyPageLinkStatus").textContent="コピーしました。Chromeを開いてアドレス欄に貼り付けてください。";}
+    function done(){$("copyPageLinkStatus").textContent="コピーしました。iPhoneはSafari、AndroidはChromeを開いてアドレス欄に貼り付けてください。";}
     if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(done,function(){$("copyPageLinkStatus").textContent=url;});}
     else{$("copyPageLinkStatus").textContent=url;}
   });
 }
-if(IS_IOS||!SR){
-  $("talkStatus").textContent=IS_IOS?"iPhone/iPadではブラウザの音声認識が使えません。下のテキスト入力か定型フレーズで参加できます。相手の発言は字幕と読み上げで受け取れます。":"このブラウザでは音声認識が使えません。下のテキスト入力か定型フレーズで参加できます。";
+if(!SR){
+  $("talkStatus").textContent=IS_IOS?"この画面では音声認識が使えません。リンクをコピーしてSafariで直接開いてください。テキスト入力でも参加できます。":"このブラウザでは音声認識が使えません。下のテキスト入力で参加できます。";
 }
 
 $("textSendBtn").addEventListener("click",function(){
