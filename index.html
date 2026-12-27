@@ -1405,7 +1405,7 @@
         if (inRoom && !intentionalLeave){
           if (peerPresent || hadConnected || wasConnected){
             // Relay fallback carries utterances; renegotiate in background.
-            scheduleReconnect("ice-failed");
+            showBanner("接続が切れました。自動で再接続しています。画面を点けたままお待ちください。 / Connection lost. Reconnecting automatically."); scheduleReconnect("ice-failed");
           } else {
             setP2P("ng", "接続 / Connection: 直接接続に失敗");
             showBanner((myLang === "ja")
@@ -1576,7 +1576,7 @@
       if (mqttClient !== client) return;
       relayConnected = false;
       if (connected) return; // direct channel still carries utterances
-      if (inRoom && !intentionalLeave && (peerPresent || hadConnected)) scheduleReconnect("relay-error");
+      if (inRoom && !intentionalLeave && (peerPresent || hadConnected)) { showBanner("中継サーバーとの接続が切れました。自動で再接続しています。 / Relay connection lost. Reconnecting automatically."); scheduleReconnect("relay-error"); }
       else if (inRoom && !intentionalLeave) setP2P("ng", "接続 / Connection: 中継接続エラー（再試行中）");
     });
     client.on("close", function(){
