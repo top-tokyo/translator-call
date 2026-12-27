@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-<script>window.APP_VERSION="2026-12-27-multi-v17";</script>
+<script>window.APP_VERSION="2026-12-27-multi-v18";</script>
 <link rel="icon" href="data:,">
 <title>World Call</title>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -204,6 +204,7 @@ body:has(#roomCard:not(.hidden)) .chips{display:none}
 <p class="interim" id="interim" aria-live="polite"></p>
 <p class="hint" id="talkStatus">押し続けて話し、離すと送信されます / Hold to talk, release to send.</p>
 <label class="hint"><input type="checkbox" id="autoRead" checked style="min-height:auto"> 受信したら自動で読み上げる / Auto-read</label>
+<div class="btn-row"><button type="button" class="btn" id="voiceTestBtn">読み上げテスト / Test voice</button></div>
 </div>
 
 <div class="card" style="padding:8px 10px">
@@ -565,10 +566,20 @@ async function translateText(text,src,tgt){
 }
 
 /* ---------- speech synthesis ---------- */
+var ttsPrimed=false;
+function primeTTS(){
+  if(ttsPrimed||!("speechSynthesis" in window))return;
+  try{
+    var u=new SpeechSynthesisUtterance(" ");
+    u.volume=0;
+    window.speechSynthesis.speak(u);
+    ttsPrimed=true;
+  }catch(e){}
+}
 function speak(text,lang){
   if(!("speechSynthesis" in window)||!text)return;
   try{
-    window.speechSynthesis.cancel();
+    if(window.speechSynthesis.speaking||window.speechSynthesis.pending)window.speechSynthesis.cancel();
     var u=new SpeechSynthesisUtterance(text);
     u.lang=langOf(lang).speech;
     var voices=window.speechSynthesis.getVoices()||[];
@@ -845,6 +856,9 @@ function releaseFloor(){
   publish({kind:"release",pid:myPid,ts:Date.now()});
   renderPeople();updateFloorUI();
 }
+function resetTalkUI(){
+  var btn=$("talkBtn");btn.classList.remove("recording");btn.innerHTML=IS_IOS?"タップして<br>話す":langOf(myLang).hold;
+}
 function startRecognition(){
   if(!SR)return false;
   try{
@@ -868,7 +882,7 @@ function startRecognition(){
       lastError=ev.error||"unknown";
       if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){
         $("talkStatus").textContent=IS_IOS?"マイク／音声入力が許可されていません。Safariで直接開き、マイクを許可して、iPhoneの設定で音声入力をオンにしてください。（エラー: "+lastError+"）":"マイクが許可されていません。アプリ内表示ではマイク許可が渡らないことがあります。Chromeで直接開いて、マイクを許可してください。（エラー: "+lastError+"）";
-        suppressSend=true;holding=false;
+        suppressSend=true;holding=false;resetTalkUI();releaseFloor();
       }else if(ev.error==="language-not-supported"){
         $("talkStatus").textContent="この言語の音声認識が使えません。テキスト入力を使ってください。（エラー: "+lastError+"）";
         suppressSend=true;
@@ -888,7 +902,7 @@ function startRecognition(){
     recognition.start();
     recognizing=true;
     return true;
-  }catch(e){return false;}
+  }catch(e){lastError=(e&&e.name)||"start-failed";return false;}
 }
 function startRecognitionKeep(){
   // restart without clearing finalText
@@ -901,13 +915,16 @@ function stopRecognition(){
 }
 function pressStart(ev){
   ev.preventDefault();
+  primeTTS();
   if(!inRoom||roomEnded||holding)return;
   if(isExpired()){showExpired();updateFloorUI();return;}
   if(floor&&floor.pid!==myPid)return;
   holding=true;suppressSend=false;finalText="";interimText="";lastError="";
   claimFloor();
-  var btn=$("talkBtn");btn.classList.add("recording");btn.innerHTML=langOf(myLang).recording;
+  var btn=$("talkBtn");btn.classList.add("recording");btn.innerHTML=IS_IOS?"聞き取り中<br>タップで送信":langOf(myLang).recording;
+  setTimeout(function(){if(holding)pressEnd(null);},30000);
   if(!startRecognition()){
+    resetTalkUI();holding=false;releaseFloor();
     $("talkStatus").textContent=IS_IOS?"この画面では音声認識が使えません。リンクをコピーしてSafariで直接開いてください。テキスト入力でも参加できます。":"音声認識が使えないブラウザです。下のテキスト入力で参加できます。";
     suppressSend=true;
   }
@@ -917,7 +934,7 @@ function pressEnd(ev){
   if(!holding)return;
   holding=false;
   stopRecognition();
-  var btn=$("talkBtn");btn.classList.remove("recording");btn.innerHTML=langOf(myLang).hold;
+  resetTalkUI();
   var text=(finalText.trim()||interimText.trim());
   // wait longer so the final result can land on Android Chrome
   setTimeout(function(){
@@ -929,9 +946,19 @@ function pressEnd(ev){
   },IS_IOS?1400:900);
 }
 var talkBtn=$("talkBtn");
-talkBtn.addEventListener("pointerdown",pressStart);
-talkBtn.addEventListener("pointerup",pressEnd);
-talkBtn.addEventListener("pointercancel",pressEnd);
+if(IS_IOS){
+  talkBtn.addEventListener("click",function(ev){
+    if(holding)pressEnd(ev);else pressStart(ev);
+  });
+}else{
+  talkBtn.addEventListener("pointerdown",pressStart);
+  talkBtn.addEventListener("pointerup",pressEnd);
+  talkBtn.addEventListener("pointercancel",pressEnd);
+  talkBtn.addEventListener("pointerleave",function(ev){if(holding)pressEnd(ev);});
+  window.addEventListener("pointerup",function(ev){if(holding)pressEnd(ev);});
+  window.addEventListener("touchend",function(ev){if(holding)pressEnd(ev);});
+  window.addEventListener("blur",function(){if(holding)pressEnd(null);});
+}
 talkBtn.addEventListener("contextmenu",function(e){e.preventDefault();});
 if(IN_APP_BROWSER){
   var b=$("inAppBanner");if(b)b.hidden=false;
@@ -942,6 +969,10 @@ if(IN_APP_BROWSER){
     if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(done,function(){$("copyPageLinkStatus").textContent=url;});}
     else{$("copyPageLinkStatus").textContent=url;}
   });
+}
+if(IS_IOS){
+  $("talkBtn").innerHTML="タップして<br>話す";
+  $("talkStatus").textContent="タップして話し、もう一度タップすると送信されます。";
 }
 if(!SR){
   $("talkStatus").textContent=IS_IOS?"この画面では音声認識が使えません。リンクをコピーしてSafariで直接開いてください。テキスト入力でも参加できます。":"このブラウザでは音声認識が使えません。下のテキスト入力で参加できます。";
@@ -1026,7 +1057,12 @@ function leaveRoom(){
   $("roomCard").classList.add("hidden");
   $("setupCard").classList.remove("hidden");
 }
+$("voiceTestBtn").addEventListener("click",function(){
+  primeTTS();
+  speak(langOf(myLang).test||"テストです。",myLang);
+});
 $("createBtn").addEventListener("click",function(){
+  primeTTS();
   if(!readProfile())return;
   roomCode=generateCode();
   expiresAt=Date.now()+parseInt($("expirySelect").value,10)*1000;
@@ -1034,6 +1070,7 @@ $("createBtn").addEventListener("click",function(){
   enterRoom();
 });
 $("joinBtn").addEventListener("click",function(){
+  primeTTS();
   if(!readProfile())return;
   var code=$("codeInput").value.trim().toUpperCase();
   if(code.length<12){alert("発行コードは12文字以上です / Room code must be at least 12 characters");return;}
