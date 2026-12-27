@@ -193,6 +193,65 @@
   details.card li{margin:5px 0}
   code{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.88em;overflow-wrap:anywhere}
   .foot{color:var(--muted);font-size:.8rem;text-align:center;margin-top:8px}
+
+  /* ===== compact one-screen layout (2026-12-27) ===== */
+  .wrap{padding:8px 10px 16px}
+  h1{font-size:1.05rem;margin:2px 0 0}
+  h1 span{font-size:.78rem !important;color:var(--muted);font-weight:600}
+  .ver-line{font-size:.72rem;color:var(--muted);margin:2px 0 6px}
+  .card{padding:10px 12px;margin:0 0 8px;border-radius:12px}
+  .card h2{font-size:.95rem;margin:0 0 6px}
+  label.flabel{margin:8px 0 4px;font-size:.8rem}
+  .lang-select{padding:8px 10px;font-size:1rem;min-height:44px}
+  .btn.block{margin-top:8px}
+  .btn{min-height:44px;padding:8px 14px}
+  .hint{font-size:.78rem;margin:6px 0 0;line-height:1.45}
+  .chips{gap:5px;margin:0 0 8px}
+  .chip{padding:3px 8px;font-size:.7rem}
+  details.note{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:6px 12px;margin:0 0 8px;font-size:.8rem}
+  details.note.warn{border-color:#e8a33d}
+  details.note summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;font-size:.82rem}
+  details.note .hint{font-size:.8rem}
+  .banner{padding:8px 12px;margin:0 0 8px;font-size:.85rem}
+  /* call view */
+  .lang-bar{top:4px;padding:6px 8px;margin:0 0 8px;gap:6px;border-radius:12px}
+  .lang-side{padding:4px 4px}
+  .lang-who{font-size:.7rem}
+  .lang-name{font-size:clamp(1.05rem,5vw,1.4rem);line-height:1.25;margin:0}
+  .lang-sub{display:none}
+  .lang-change{margin-top:2px;font-size:.68rem;padding:0 8px}
+  .lang-arrow{font-size:1.1rem}
+  .room-code{font-size:1.05rem;letter-spacing:.12em;word-break:break-all}
+  .room-head{gap:6px}
+  .presence{font-size:.82rem}
+  .btn-row{margin-top:8px;gap:8px}
+  .wakelock-row{margin-top:6px;padding-top:6px;font-size:.78rem}
+  .stage{padding:10px 12px;margin:0 0 8px;min-height:96px;max-height:30dvh;overflow-y:auto}
+  .stage .main-text{font-size:1.35rem;line-height:1.35}
+  .stage .orig-text{font-size:.92rem;margin:6px 0 0}
+  .stage .placeholder{font-size:.88rem}
+  .talk-zone{margin:0 0 8px}
+  .talk-btn{width:104px;height:104px;font-size:.95rem}
+  .hold-hint{display:none}
+  .interim{min-height:1.3em;font-size:.92rem;margin:6px 0 0}
+  .status-line{font-size:.78rem;margin:2px 0 0}
+  details.fold{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:6px 12px;margin:0 0 8px}
+  details.fold summary{cursor:pointer;font-weight:700;font-size:.92rem;min-height:36px;display:flex;align-items:center}
+  details.fold .phrase-grid{margin-top:6px}
+  .phrase-btn{min-height:48px;padding:8px 10px}
+  .log{max-height:40dvh;overflow-y:auto}
+  .foot{font-size:.68rem;margin-top:4px}
+  @media (max-height:700px){
+    .talk-btn{width:88px;height:88px}
+    .stage{min-height:72px}
+    .stage .main-text{font-size:1.15rem}
+  }
+
+  /* call view: hide header/notes so controls fit one screen */
+  body:has(#callView:not(.hidden)) h1,
+  body:has(#callView:not(.hidden)) .ver-line,
+  body:has(#callView:not(.hidden)) .wrap>details.note,
+  body:has(#callView:not(.hidden)) .chips{display:none}
 </style>
 </head>
 <body>
@@ -221,16 +280,18 @@
     </div>
 
   <h1>World Call <span style="font-size:.95rem">— リアルタイム翻訳通話 / Real-time Voice Translator</span></h1>
-<p class="hint" style="font-size:15px"><strong>2人用・公開版</strong>（発行コード16文字＋利用期限付き）／版 2026-12-27-32lang-v11-2person<br>6桁数字の画面が出たら古い版です。ページを再読み込みしてください。</p>
-<div class="card" style="border:2px solid #e8a33d">
-<p class="hint" style="font-size:15px;margin:0"><strong>ご利用前の注意 / Please note</strong><br>
+<p class="ver-line"><strong>2人用・公開版 v11</strong>（発行コード16文字＋利用期限付き）／版 2026-12-27-32lang-v11-2person</p>
+<details class="note warn">
+<summary>⚠ ご利用前の注意 / Please note（タップで開く）</summary>
+<p class="hint" style="margin:4px 0 6px">・6桁数字の画面が出たら古い版です。ページを再読み込みしてください。<br>
 ・iPhone/iPadはブラウザの音声認識に対応していないため、音声で話す側はできません。字幕・読み上げの受信と、テキスト送信・定型フレーズ送信はできます。<br>
 ・Androidで話して参加する場合は、Chromeで直接開いてください。LINEやアプリ内ブラウザでは聞き取れない場合があります。<br>
 ・iPhone/iPad cannot use browser speech recognition, so speaking by voice is unavailable; subtitles, read-aloud, text and preset phrases work. On Android, please open in Chrome directly; in-app browsers may not hear you.</p>
-</div>
+</details>
 
-  <p class="sub">押し続けて話す（長押しトーク） → 翻訳（端末内を優先し、使えない場合はWeb翻訳） → 相手の端末で読み上げ。対応32言語：日本語・英語・中国語（簡体字・繁体字）・韓国語・ベトナム語・タイ語・イタリア語・フランス語・スペイン語・ドイツ語・ロシア語・ポルトガル語・ウクライナ語・オランダ語・ポーランド語・アラビア語・ペルシア語・トルコ語・ヘブライ語・ヒンディー語・インドネシア語・ウルドゥー語・タガログ語・ミャンマー語・クメール語・ネパール語・ベンガル語・マレー語・スワヒリ語・タミル語・テルグ語。専用サーバーを持たないP2P接続の公開版です（接続の取り次ぎに公開MQTTリレーを使い、直接接続できない場合は発言もその中継経由で届きます。ルームコードを知っている人は参加できるため、機密性の高い内容には使わないでください）。<br>
-  Hold to talk → translation (on-device first, web translation as fallback) → spoken aloud on your partner's device. 32 languages: Japanese, English, Chinese (Simplified & Traditional), Korean, Vietnamese, Thai, Italian, French, Spanish, German, Russian, Portuguese, Ukrainian, Dutch, Polish, Arabic, Persian, Turkish, Hebrew, Hindi, Indonesian, Urdu, Tagalog, Burmese, Khmer, Nepali, Bengali, Malay, Swahili, Tamil, Telugu. P2P edition with no app server (a public MQTT relay introduces the two devices, and if a direct connection cannot be established, messages are delivered through that relay instead. Anyone who knows the room code can join, so do not use it for confidential content).</p>
+  <details class="note"><summary>使い方・対応言語・仕組み / How it works</summary>
+  <p class="hint">押し続けて話す（長押しトーク） → 翻訳（端末内を優先し、使えない場合はWeb翻訳） → 相手の端末で読み上げ。対応32言語：日本語・英語・中国語（簡体字・繁体字）・韓国語・ベトナム語・タイ語・イタリア語・フランス語・スペイン語・ドイツ語・ロシア語・ポルトガル語・ウクライナ語・オランダ語・ポーランド語・アラビア語・ペルシア語・トルコ語・ヘブライ語・ヒンディー語・インドネシア語・ウルドゥー語・タガログ語・ミャンマー語・クメール語・ネパール語・ベンガル語・マレー語・スワヒリ語・タミル語・テルグ語。専用サーバーを持たないP2P接続の公開版です（接続の取り次ぎに公開MQTTリレーを使い、直接接続できない場合は発言もその中継経由で届きます。ルームコードを知っている人は参加できるため、機密性の高い内容には使わないでください）。<br>
+  Hold to talk → translation (on-device first, web translation as fallback) → spoken aloud on your partner's device. 32 languages: Japanese, English, Chinese (Simplified & Traditional), Korean, Vietnamese, Thai, Italian, French, Spanish, German, Russian, Portuguese, Ukrainian, Dutch, Polish, Arabic, Persian, Turkish, Hebrew, Hindi, Indonesian, Urdu, Tagalog, Burmese, Khmer, Nepali, Bengali, Malay, Swahili, Tamil, Telugu. P2P edition with no app server (a public MQTT relay introduces the two devices, and if a direct connection cannot be established, messages are delivered through that relay instead. Anyone who knows the room code can join, so do not use it for confidential content).</p></details>
 
   <div class="chips" aria-label="対応状況 / Capability status">
     <span class="chip"><span class="dot wait" id="dotSR"></span><span id="chipSR">音声認識 / Speech: …</span></span>
@@ -239,11 +300,12 @@
     <span class="chip"><span class="dot wait" id="dotWL"></span><span id="chipWL">画面スリープ防止 / Wake Lock: —</span></span>
   </div>
 
-  <div class="web-note" id="webNote" role="note">
-    <span class="web-note-title">Web翻訳についての注意 / About web translation</span>
+  <details class="note" id="webNote">
+    <summary>Web翻訳についての注意 / About web translation</summary>
+    <p class="hint" style="margin:4px 0 6px">
     端末内翻訳が使えない環境では、自動で<strong>Web翻訳</strong>に切り替わります。その場合、翻訳する文は外部の無料翻訳サービス（MyMemory／Google翻訳）に送られます。機密性の高い内容は送らないでください。また、無料サービスには1日の利用上限（無料枠）があり、上限に達すると翻訳できず原文のまま届くことがあります。<br>
-    When on-device translation is unavailable, this page automatically falls back to <strong>web translation</strong>. In that case, the text to be translated is sent to external free translation services (MyMemory / Google Translate). Please do not send confidential content. Free services have a daily quota — if the quota is reached, translation may fail and the original text will be delivered as-is.
-  </div>
+    When on-device translation is unavailable, this page automatically falls back to <strong>web translation</strong>. In that case, the text to be translated is sent to external free translation services (MyMemory / Google Translate). Please do not send confidential content. Free services have a daily quota — if the quota is reached, translation may fail and the original text will be delivered as-is.</p>
+  </details>
 
   <div class="banner" id="banner" role="alert">
     <button type="button" id="bannerClose" aria-label="閉じる / Close">×</button>
@@ -309,8 +371,6 @@
       <div class="wakelock-row">
         <span class="wl-status"><span class="dot wait" id="dotWL2"></span><span id="wakeLockLabel">画面スリープ防止 / Wake Lock: —</span></span>
       </div>
-      <p class="hint">通話中は画面が自動で消えないようにします（対応ブラウザのみ）。画面が消えたりタブを切り替えて接続が切れても、戻れば自動で再接続を試みます。<br>
-      While in a room, the screen is kept awake (supported browsers only). If the connection still drops, it will try to reconnect automatically when you return.</p>
       <p class="reconnect-status hidden" id="reconnectStatus" role="status"></p>
     </div>
 
@@ -328,8 +388,8 @@
       <p class="status-line" id="talkStatus">ボタンを押し続けている間だけ録音します。離すと送信されます / Hold the button to talk. Release to send.</p>
     </div>
 
-    <div class="card">
-      <h2>不動産の定型フレーズ / Real estate phrases</h2>
+    <details class="fold" id="phraseFold">
+      <summary>不動産の定型フレーズ / Real estate phrases</summary>
       <p class="hint" style="margin-top:0">ボタンをタップすると説明文が表示されます。内容を確認して「送る」を押すと、相手の言語に翻訳されて相手の端末で読み上げられます。<br>
       Tap a button to preview the explanation. Press “Send” and it is translated into your partner's language and read aloud on their device.</p>
       <div class="phrase-grid" id="phraseGrid"></div>
@@ -343,30 +403,28 @@
       </div>
       <p class="hint">定型文は一般的な説明です。金額・期間など個別の条件は、契約書面で確認してください。<br>
       These are general explanations. Please confirm amounts, periods, and other specific terms in the contract documents.</p>
-    </div>
+    </details>
 
-    <div class="card">
-      <h2>テキストで送る / Send as text</h2>
+    <div class="card" style="padding:8px 10px">
       <div class="text-row">
         <input id="textInput" type="text" autocomplete="off" dir="auto" placeholder="ここに入力して送信 / Type here and send">
         <button type="button" class="btn primary" id="textSendBtn">送信 / Send</button>
       </div>
-      <p class="hint">音声認識が使えないブラウザ（iPhoneのSafariなど）でも、こちらから参加できます。受け取る側の読み上げと字幕は動きます。</p>
     </div>
 
-    <div class="card">
-      <div class="log-head">
-        <h2>会話ログ / Conversation log</h2>
+    <details class="fold" id="logFold">
+      <summary>会話ログ / Conversation log</summary>
+      <div class="btn-row" style="margin:4px 0 6px">
         <button type="button" class="btn small" id="saveLogBtn" disabled>ログを保存 / Save log (.txt)</button>
       </div>
       <p class="log-save-status" id="logSaveStatus" aria-live="polite">発言があると保存できるようになります。ページを閉じる前に保存してください。保存はこの端末へのダウンロードで、サーバーには送られません。<br>
       Saving becomes available once there are messages. Please save before closing this page. The file is downloaded to this device only.</p>
       <p class="empty" id="logEmpty">まだ発言がありません。</p>
       <ul class="log" id="logList"></ul>
-    </div>
+    </details>
 
-    <div class="card settings">
-      <h2>声の設定 / Voice settings</h2>
+    <details class="fold settings" id="voiceFold">
+      <summary>声の設定 / Voice settings</summary>
       <p class="hint" style="margin-top:0">相手の発言（あなたの言語への訳文）を読み上げる声です。Settings for the voice that reads your partner's messages aloud.</p>
 
       <label class="flabel" for="voiceSelect">声 / Voice</label>
@@ -399,7 +457,7 @@
       <div class="btn-row">
         <button type="button" class="btn" id="testVoiceBtn">テスト音声 / Test voice</button>
       </div>
-    </div>
+    </details>
   </section>
 
   <p class="foot">World Call — リアルタイム翻訳通話（32言語対応・不動産定型フレーズ・会話ログ保存付き） — P2P (WebRTC) ＋ 中継フォールバック（公開MQTTリレー） ・ 翻訳は端末内 (Chrome Translator API) 優先、使えない場合はWeb翻訳<br><span id="appVersion"></span></p>
